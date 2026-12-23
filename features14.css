@@ -129,3 +129,28 @@ nav button .tab-icon{min-width:48px;padding:4px 13px}
 .messages .quartz-sticker-bubble,.messages .quartz-sticker-bubble.mine{padding:2px 3px}
 .quartz-sticker-bubble .q-message-footer{background:var(--panel);border-radius:11px;padding:1px 3px;margin-top:1px;color:var(--muted)}
 .quartz-sticker-bubble .q-message-footer .date{background:transparent}
+
+/* Centered attachment actions and in-chat Q transfer sheet. */
+.q-picker-camera{display:grid;place-items:center;margin-bottom:12px}
+.q-picker-camera .q-media-tile{width:min(150px,50vw);min-height:110px;background:linear-gradient(150deg,var(--field),var(--panel));border:1px solid var(--line);border-radius:24px}
+.q-picker-camera .q-media-tile span{font-size:34px}
+.q-picker-pills{display:flex;justify-content:center;align-items:center;gap:6px;flex-wrap:wrap;padding:6px 0 10px}
+.q-picker-pills button{border-radius:999px;min-height:40px;padding:8px 13px;font-size:12px;font-weight:650;white-space:nowrap}
+.q-picker-pills button[aria-pressed=true]{background:var(--accent);color:var(--bg);opacity:1}
+.q-picker-hint{text-align:center;display:block}
+.q-transfer-panel{display:grid;gap:10px;padding:13px;border:1px solid var(--line);border-radius:20px;background:var(--field);text-align:center;min-width:0}
+.q-transfer-panel p{margin:0;color:var(--muted)}
+.q-transfer-panel input{text-align:center;font-size:19px;border:1px solid var(--line);background:var(--panel);width:100%}
+.q-transfer-balance{font-size:27px;color:var(--accent)}
+.q-transfer-confirm{display:grid;gap:8px;border-top:1px solid var(--line);padding-top:10px}
+.q-transfer-warning{color:var(--accent);overflow-wrap:anywhere;line-height:1.3}
+.messages .q-commerce-notice{align-self:center;max-width:min(86%,360px);min-width:min(200px,76%);display:grid;justify-items:center;gap:3px;padding:9px 13px 5px;background:color-mix(in srgb,var(--bubble) 36%,var(--panel));border:1px solid color-mix(in srgb,var(--accent) 45%,transparent);color:var(--ink);border-radius:14px;text-align:center;box-shadow:0 2px 6px #0001}
+.q-commerce-notice .q-notice-icon{font-size:24px;line-height:1.1}
+.q-commerce-notice .q-notice-title{font-size:12px;color:var(--muted);line-height:1.2}
+.q-commerce-notice .q-notice-amount{font-size:18px;font-weight:800;line-height:1.15;overflow-wrap:anywhere}
+.q-commerce-notice .q-notice-meta{display:flex;gap:5px;align-items:center;line-height:1;justify-content:center}
+.q-commerce-notice .q-notice-meta .date{float:none;margin:0;font-size:10px;display:inline}
+.q-commerce-notice .q-notice-meta .message-menu{float:none;margin:0;padding:0;min-height:23px;min-width:24px;font-size:11px}
+.q-gift-notice{border-color:color-mix(in srgb,#ed81a6 55%,transparent)!important}
+/* Both inline and full image use browser EXIF orientation, no manual rotation. */
+.quartz-picture img,.quartz-fullscreen-content,.q-picked img,.shared-thumb img{image-orientation:from-image}

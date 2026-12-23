@@ -61,6 +61,18 @@ const QuartzCommerce=(()=>{
   if(!saved||!/^[-a-f0-9]{36}$/i.test(saved.id)||!Number.isSafeInteger(saved.price)||saved.price<0){saved={id:uuid(),price:item.price};storageWrite(storageKey,JSON.stringify(saved))}
   pending.set(key,saved);const done=()=>{pending.delete(key);try{localStorage.removeItem('qrtx-quartz-web:'+storageKey)}catch{}};
   try{await call('buy',{itemId:item.id,...(recipient?{recipient}:{}),requestId:saved.id,expectedPrice:saved.price});done();await load(true);notify('Покупка выполнена');closeModal();if(view==='shop')renderShop();else await home(view)}catch(e){if(e.status&&e.status>=400&&e.status<500&&e.status!==429)done();else if(e.name!=='AbortError')notify('Результат не подтверждён. Повтори покупку безопасно.');throw e}}
+ async function balance(){const n=me,e=sessionEpoch;const r=await call('balance');if(n!==me||e!==sessionEpoch)throw new DOMException('Obsolete request','AbortError');if(!r?.ok||!Number.isSafeInteger(r.balance)||r.balance<0)throw Error('Баланс недоступен');if(state&&live())state.balance=r.balance;return r.balance}
+ async function transferPending(recipient){const n=me,e=sessionEpoch;const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([n,'transfer',recipient]))),storageKey='transfer:'+Array.from(new Uint8Array(bytes),v=>v.toString(16).padStart(2,'0')).join('');if(n!==me||e!==sessionEpoch)throw new DOMException('Obsolete request','AbortError');let saved=pending.get(storageKey);if(!saved){try{saved=JSON.parse(storageRead(storageKey,'null'))}catch{}}
+  return {storageKey,saved:saved&&/^[-a-f0-9]{36}$/i.test(saved.id)&&Number.isSafeInteger(saved.amount)&&saved.amount>0&&saved.amount<=1000000?saved:null}
+ }
+ async function transfer(recipient,amount){const n=me,e=sessionEpoch;if(!Number.isSafeInteger(amount)||amount<1||amount>1000000||recipient===n||typeof recipient!=='string')throw Error('Проверь сумму и получателя');
+  let {storageKey,saved}=await transferPending(recipient);if(n!==me||e!==sessionEpoch)throw new DOMException('Obsolete request','AbortError');
+  if(saved&&saved.amount!==amount)throw Error('Сначала проверь предыдущий перевод');
+  if(!saved){saved={id:uuid(),amount};storageWrite(storageKey,JSON.stringify(saved))}
+  pending.set(storageKey,saved);const done=()=>{pending.delete(storageKey);try{localStorage.removeItem('qrtx-quartz-web:'+storageKey)}catch{}};
+  try{const r=await call('transfer',{recipient,amount,requestId:saved.id});if(n!==me||e!==sessionEpoch)throw new DOMException('Obsolete request','AbortError');if(!r?.ok||r.recipient!==recipient||r.amount!==amount)throw Error('Результат не подтверждён');done();if(state){if(Number.isSafeInteger(r.balance))state.balance=r.balance;if(r.profile)state.profile={...state.profile,...r.profile}}await load(true).catch(()=>null);return r}
+  catch(err){if(err.status>=400&&err.status<500&&err.status!==429)done();throw err}
+ }
  function confirmBuy(item){if(!live())return;const p=state.profile;const chosen=E('select');for(const c of state.contacts??[]){const n=c.nick;const o=E('option','',n===me?'Себе (@'+n+')':(c.displayName||'@'+n)+' · @'+n);o.value=n;chosen.append(o)}if(![...chosen.options].some(o=>o.value===me)){const o=E('option','','Себе (@'+me+')');o.value=me;chosen.prepend(o)}
   const isGift=item.kind==='gift';const btn=button('Подтвердить · '+money(item.price),async()=>{btn.disabled=true;try{await buy(item,isGift?chosen.value:null)}finally{btn.disabled=false}},'primary');
   dialog('Подтверждение покупки',giftArt(item),E('strong','',item.name),E('p','','Стоимость: '+money(item.price)),E('small','','Баланс: '+money(state.balance)),...(isGift?[E('label','','Кому отправить'),chosen]:[]),btn);
@@ -109,5 +121,5 @@ const QuartzCommerce=(()=>{
   const cat=append(E('div','card'),E('strong','','Каталог и цены'),button('+ Новый товар',()=>editCatalog(),'primary'));for(const i of d.catalog??[])cat.append(button(i.name+' · '+money(i.price),()=>editCatalog(i),'q-admin-product'));
   closeModal();root.replaceChildren(header('Админ-панель','Владелец QUARTZ'),append(E('section','scroll'),stats,users,cat),dock('admin'));let checking=false;const timer=setInterval(async()=>{if(!valid()||!stats.isConnected){clearInterval(timer);return}if(checking)return;checking=true;try{const next=await call('admin.stats');if(stats.isConnected&&valid())draw(next.stats)}catch(e){if(valid()&&e.status===403){if(state)state.admin=false;await home('chats');return}if(stats.isConnected&&valid()&&e.name!=='AbortError'&&!stats.querySelector('.q-admin-status'))stats.append(E('small','q-admin-status','Связь потеряна. Повтор…'))}finally{checking=false}},10000)
  }
- return {reset,load,remembered,profileData,peer,profileStats,profileExtras,giftSection,badge,ultraBadge,premiumActive,singleEmoji,profileStyleDialog,shop,premiumDialog,colorDialog,themeSelection,adminDialog,ping:()=>call('ping')}
+ return {reset,load,remembered,balance,transfer,transferPending,profileData,peer,profileStats,profileExtras,giftSection,badge,ultraBadge,premiumActive,singleEmoji,profileStyleDialog,shop,premiumDialog,colorDialog,themeSelection,adminDialog,ping:()=>call('ping')}
 })();
