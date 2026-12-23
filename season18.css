@@ -1,0 +1,49 @@
+/* Accent is a presentation layer. The base theme values remain untouched. */
+:root[data-season-active][data-season-override-accent=season]{--accent:var(--season-accent)!important;--bubble:var(--season-bubble)!important;--onbubble:var(--season-onbubble)!important}
+:root[data-season-active] [data-q18-own-profile]{background:var(--season-profile)!important;color:var(--season-profile-on)!important}
+:root[data-season-active] [data-q18-own-profile] small{color:inherit}
+:root[data-season-active] .messages{background-image:var(--season-pattern);background-size:96px 96px}
+:root[data-season-active] #app:has(.chat-wallpaper:not([hidden])) .messages{background-image:none}
+:root[data-season-active] .q18-season-thumb{background-size:90px 90px}
+:root[data-season-active] [data-q18-season-frame]::after{content:'';position:absolute;inset:-9%;background-position:center;background-repeat:no-repeat;background-size:contain;pointer-events:none;z-index:2}
+.q18-season-list{display:grid;gap:8px}
+.q18-season-help{font-size:13px;line-height:1.35;color:var(--muted);margin:0 2px 6px}
+.q18-season-controls{display:grid;grid-template-columns:1fr 1fr;padding:7px;gap:5px;margin:0}
+.q18-season-controls button{border:1px solid var(--line);font-size:12px;padding:7px;min-height:36px;background:var(--field);color:var(--ink)}
+.q18-season-controls button[aria-pressed=true]{background:var(--bubble);color:var(--onbubble)}
+.q18-season-card{display:grid;grid-template-columns:88px 1fr;gap:10px;align-items:stretch;border-radius:20px;background:var(--field);padding:9px;min-height:107px;box-sizing:border-box}
+.q18-season-thumb{display:grid;place-items:center;min-height:92px;border-radius:15px;background-color:var(--season-card-bg);background-image:var(--season-pattern);background-size:75px 75px;color:var(--season-card-ink);font-size:40px}
+.q18-season-info{display:grid;align-content:center;gap:3px;min-width:0}
+.q18-season-info strong{font-size:14px}.q18-season-info small{font-size:11px;line-height:1.3}
+.q18-season-info button{font-size:12px;min-height:31px;padding:5px 9px;margin-top:3px;justify-self:start}
+.q18-preview-banner{position:fixed;top:max(5px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:15;display:flex;align-items:center;gap:5px;max-width:92vw;color:var(--ink);background:var(--panel);box-shadow:0 3px 14px #0005;border:1px solid var(--line);border-radius:999px;padding:4px 5px 4px 10px;font-size:12px;white-space:nowrap}
+.q18-preview-banner button{font-size:11px;min-height:27px;padding:4px 7px}
+.q17-compose-left,.q17-compose-right{align-self:flex-end;height:42px}
+.composer{align-items:flex-end;gap:6px;min-height:56px}
+.composer textarea{min-height:42px;padding:10px 12px;line-height:22px}
+.q17-compose-left .attach{width:34px!important;height:34px!important}
+.q17-compose-right{flex-basis:42px}
+
+:root[data-season-active="new-year"],[data-season-preview="new-year"]{--season-pattern:url("./seasons/new-year-pattern.svg")}[data-q18-season-frame="new-year"]::after{background-image:url("./seasons/new-year-frame.svg")}
+:root[data-season-active="valentine"],[data-season-preview="valentine"]{--season-pattern:url("./seasons/valentine-pattern.svg")}[data-q18-season-frame="valentine"]::after{background-image:url("./seasons/valentine-frame.svg")}
+:root[data-season-active="defender"],[data-season-preview="defender"]{--season-pattern:url("./seasons/defender-pattern.svg")}[data-q18-season-frame="defender"]::after{background-image:url("./seasons/defender-frame.svg")}
+:root[data-season-active="spring"],[data-season-preview="spring"]{--season-pattern:url("./seasons/spring-pattern.svg")}[data-q18-season-frame="spring"]::after{background-image:url("./seasons/spring-frame.svg")}
+:root[data-season-active="fools"],[data-season-preview="fools"]{--season-pattern:url("./seasons/fools-pattern.svg")}[data-q18-season-frame="fools"]::after{background-image:url("./seasons/fools-frame.svg")}
+:root[data-season-active="cosmonaut"],[data-season-preview="cosmonaut"]{--season-pattern:url("./seasons/cosmonaut-pattern.svg")}[data-q18-season-frame="cosmonaut"]::after{background-image:url("./seasons/cosmonaut-frame.svg")}
+:root[data-season-active="victory"],[data-season-preview="victory"]{--season-pattern:url("./seasons/victory-pattern.svg")}[data-q18-season-frame="victory"]::after{background-image:url("./seasons/victory-frame.svg")}
+:root[data-season-active="summer"],[data-season-preview="summer"]{--season-pattern:url("./seasons/summer-pattern.svg")}[data-q18-season-frame="summer"]::after{background-image:url("./seasons/summer-frame.svg")}
+:root[data-season-active="knowledge"],[data-season-preview="knowledge"]{--season-pattern:url("./seasons/knowledge-pattern.svg")}[data-q18-season-frame="knowledge"]::after{background-image:url("./seasons/knowledge-frame.svg")}
+:root[data-season-active="halloween"],[data-season-preview="halloween"]{--season-pattern:url("./seasons/halloween-pattern.svg")}[data-q18-season-frame="halloween"]::after{background-image:url("./seasons/halloween-frame.svg")}
+.avatar[data-q18-season-frame]{position:relative;isolation:isolate}
+.q18-voice-bar{position:fixed;top:max(0px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(100%,740px);height:56px;display:flex;align-items:center;justify-content:center;gap:8px;padding:4px 8px;background:var(--panel);border-bottom:1px solid var(--line);z-index:7}
+.q18-voice-player{flex:1;min-width:0;height:44px;max-width:100%}.q18-voice-close{height:36px;min-height:36px;width:36px;border-radius:50%;background:var(--field);font-size:20px;padding:0}
+body.q18-voice-active #app{height:calc(100% - 56px);margin-top:56px}
+body.q18-voice-active .q18-preview-banner{top:calc(58px + env(safe-area-inset-top))}
+.composer{align-items:flex-end}.composer textarea{height:auto;min-height:42px}.q17-compose-left,.q17-compose-right{display:flex;align-items:center;justify-content:center;min-height:42px;align-self:flex-end}.q17-compose-right .send,.q17-compose-right .quartz-record-button{height:42px!important;min-height:42px!important}
+.q18-particles{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0;contain:strict;color:var(--season-accent);opacity:.2}
+.q18-particles span{position:absolute;top:-30px;font-size:var(--q18-flake-size);opacity:.7;animation:q18-fall var(--q18-fall-duration) linear var(--q18-fall-delay) infinite;will-change:transform}
+@keyframes q18-fall{from{transform:translate3d(0,-50px,0) rotate(0)}to{transform:translate3d(var(--q18-fall-drift),calc(100dvh + 60px),0) rotate(120deg)}}
+#app>.q18-particles~:not(.chat-wallpaper):not(.q17-effects-layer):not(.q18-particles){z-index:1}
+:root[data-season-paused=true] .q18-particles span{animation-play-state:paused}
+@media(prefers-reduced-motion:reduce){.q18-particles{display:none!important}}
+.composer textarea{overflow-y:auto;max-height:120px}

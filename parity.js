@@ -53,7 +53,7 @@ async function jpgImage(file,maxSide,maxBytes,square=false){
 function tintClass(p){return 'profile-card'+(profileColors.includes(p?.profileColor)?' profile-'+p.profileColor:'')}
 function profileHero(p,avatarNode=profileAvatar(p)){return append(E('div','q-profile-hero'),E('div','q-profile-pattern'),avatarNode)}
 function applyProfileStyle(card,p){
- clearTimeout(card._qStyleExpiry);card.className='card '+tintClass(p);
+ clearTimeout(card._qStyleExpiry);card.className='card '+tintClass(p);QuartzSeason18.ownProfile(card,p);
  const hero=card.querySelector('.q-profile-hero'),pattern=hero?.querySelector('.q-profile-pattern'),d=p.commerceProfile;
  card.style.removeProperty('--q-profile-color');card.style.removeProperty('--q-profile-oncolor');
  if(pattern)pattern.replaceChildren();hero?.classList.remove('q-pattern-on');
@@ -76,7 +76,7 @@ function profileEditor(p){
  const preview=profileAvatar(p),file=E('input'),hero=profileHero(p,preview);file.type='file';file.accept='image/*';file.hidden=true;
  file.addEventListener('change',async()=>{try{if(file.files?.[0]){await QuartzEditor17.photo(file.files[0],'avatar',async out=>{nextAvatar=await jpgImage(out,256,96*1024,true);changed=true;preview.replaceChildren(...profileAvatar({...p,avatarBase64:nextAvatar}).childNodes);closeModal()});}}catch(e){fail(e)}finally{file.value=''}});
  const card=append(E('div','card '+tintClass(p)),hero,verifiedName(E('strong'),trustedDisplayName(p,p.nick),p),E('small','','@'+p.nick),f,color,file,button('Выбрать аватар',()=>file.click(),'pill'),button('Убрать аватар',()=>{nextAvatar=null;changed=true;preview.textContent=Array.from(f.value||p.nick)[0].toUpperCase()}),button('Сохранить',async()=>{const valid=actionGuard();const r=await api('profile/update',{displayName:f.value,...(colorChanged?{profileColor:color.value||null}:{}),...(changed?{avatarBase64:nextAvatar}:{})});await QuartzCommerce.load(true).catch(()=>null);if(!valid())return;renderProfile(r);notify('Профиль обновлён')},'primary'));
- color.addEventListener('change',()=>{colorChanged=true;p.profileColor=color.value||null;p.commerceProfile={...p.commerceProfile,profileStyleColor:null};applyProfileStyle(card,p)});
+ color.addEventListener('change',()=>{if(QuartzSeason18.override('profileColor',color.value||null)){colorChanged=false;notify('Временный цвет сезонной темы');return}colorChanged=true;p.profileColor=color.value||null;p.commerceProfile={...p.commerceProfile,profileStyleColor:null};applyProfileStyle(card,p)});
  const decorate=(data)=>{if(!card.isConnected)return;p.commerceProfile=data;if(data?.profileStyleColor)colorChanged=false;applyProfileStyle(card,p)};
  if(QuartzCommerce.premiumActive(p.commerceProfile)){
   const tools=append(E('div','q-profile-style-controls'),button('Цвет профиля · Premium',()=>QuartzCommerce.profileStyleDialog('color',decorate),'pill'),button('Узор профиля · Premium',()=>QuartzCommerce.profileStyleDialog('pattern',decorate),'pill'));card.insertBefore(tools,file)
@@ -251,5 +251,5 @@ function replySwipe(box,m){
 function playQuartzSound(kind){
  if(document.visibilityState!=='visible'||storageRead('sounds','on')==='off'||typeof Audio==='undefined')return;
  if(!['send','receive','warning'].includes(kind))return;
- try{const a=new Audio('./quartz_'+kind+'.wav');a.volume=.55;a.play().catch(()=>{})}catch{}
+ try{const a=new Audio(QuartzSeason18.sound(kind)||'./quartz_'+kind+'.wav');a.volume=.55;a.play().catch(()=>{})}catch{}
 }
