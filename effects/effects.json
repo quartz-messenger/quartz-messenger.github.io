@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "motifs": [
+    {
+      "id": "love-hearts",
+      "name": "Сердца",
+      "animation": "rise + slight sway, scales .6–1.2, pink/red; 10–16 particles",
+      "path": "effects/love-hearts.png"
+    },
+    {
+      "id": "love-petals",
+      "name": "Лепестки",
+      "animation": "slow falling petal rotation, rose and raspberry; 8–12 particles",
+      "path": "effects/love-petals.png"
+    },
+    {
+      "id": "love-sparks",
+      "name": "Искры любви",
+      "animation": "twinkle opacity and upward small hearts; pink, cream; 12–18",
+      "path": "effects/love-sparks.png"
+    },
+    {
+      "id": "celebration-confetti",
+      "name": "Конфетти",
+      "animation": "gravity flutter and rotations; cyan yellow lilac pink; 14–22",
+      "path": "effects/celebration-confetti.png"
+    },
+    {
+      "id": "celebration-stars",
+      "name": "Звёзды",
+      "animation": "radial burst of spinning stars; gold cream; 12–18",
+      "path": "effects/celebration-stars.png"
+    },
+    {
+      "id": "celebration-fireworks",
+      "name": "Фейерверк",
+      "animation": "staged radial rays then fading glow; gold mint pink; 2–3 bursts",
+      "path": "effects/celebration-fireworks.png"
+    },
+    {
+      "id": "cosmos-comets",
+      "name": "Кометы",
+      "animation": "diagonal travel short luminous trail, lavender and cyan; 5–8",
+      "path": "effects/cosmos-comets.png"
+    },
+    {
+      "id": "cosmos-glow",
+      "name": "Сияние",
+      "animation": "breathing soft concentric glow/sparkle, purple and icy cyan; 4–8",
+      "path": "effects/cosmos-glow.png"
+    },
+    {
+      "id": "cosmos-constellations",
+      "name": "Созвездия",
+      "animation": "brief fading star network, strokes low opacity; 1–2 patterns",
+      "path": "effects/cosmos-constellations.png"
+    },
+    {
+      "id": "magic-crystals",
+      "name": "Кристаллы",
+      "animation": "gentle float and turn, lavender/ice; 8–12",
+      "path": "effects/magic-crystals.png"
+    },
+    {
+      "id": "magic-runes",
+      "name": "Руны",
+      "animation": "rotating small geometric ring, no actual writing; 3–5",
+      "path": "effects/magic-runes.png"
+    },
+    {
+      "id": "magic-fireflies",
+      "name": "Светлячки",
+      "animation": "warm floating light dots with soft fading trails; 12–20",
+      "path": "effects/magic-fireflies.png"
+    }
+  ],
+  "guidance": "Decorative overlay only; 0.8–1.6 s, no forced looping, no audio, reduced-motion suppress or static glow. Use small particles (12–30 px), max active 24, pointer-events none. Avoid hiding message content; fade fully. Replay only on deliberate user action."
+}

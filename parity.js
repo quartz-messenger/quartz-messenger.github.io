@@ -32,7 +32,7 @@ function profileAvatar(p){
  if(p?.avatarBase64&&/^[A-Za-z0-9+/]+={0,2}$/.test(p.avatarBase64)&&p.avatarBase64.length<=132000){
   const img=E('img');img.alt='';img.src='data:image/jpeg;base64,'+p.avatarBase64;a.replaceChildren(img);
  }
- return a;
+ return QuartzPremium16.applyFrame(a,p);
 }
 async function jpgImage(file,maxSide,maxBytes,square=false){
  if(!file?.size||file.size>30*1024*1024)throw Error('Выбери изображение до 30 МБ');
@@ -91,13 +91,13 @@ async function peerProfile(t,lowerTab="gifts"){
  if(serial!==epoch)return;
  const data=await QuartzCommerce.peer(t.nick).catch(()=>p.commerceProfile??null);if(serial!==epoch)return;p.commerceProfile=data;const shown=aliasFor(t.nick,trustedDisplayName(p,p.nick)),a=field('Имя только у меня','text',aliases.get(t.nick)||'');
  const card=append(E('div','card '+tintClass(p)),profileHero(p),verifiedName(E('strong'),shown,p),E('small','','@'+p.nick),E('small','',lastSeenCaption(p.peerState)),data?QuartzCommerce.profileStats(data):null,a,button('Сохранить локальное имя',async()=>{if(a.value.trim())aliases.set(t.nick,a.value.trim().slice(0,48));else aliases.delete(t.nick);if(target?.nick===t.nick){p.commerceProfile??=await QuartzCommerce.peer(t.nick).catch(()=>null);if(serial!==epoch||target?.nick!==t.nick)return;target.title=aliasFor(t.nick,trustedDisplayName(p,p.nick));const h=root.querySelector('header .title');if(h)verifiedName(h,target.title,p)}const stored=await localAliases.save();closeModal();notify(stored?'Имя изменено только у тебя':'Имя изменено до закрытия приложения')},'primary'));applyProfileStyle(card,p);dialog('Профиль',card);
- if(t.type==='direct')modal.insertBefore(QuartzCommerce.profileLower(data,false,t,lowerTab),modal.lastElementChild);
+ if(t.type==='direct'){modal.insertBefore(QuartzCommerce.showcasePanel(data,false,t),modal.lastElementChild);modal.insertBefore(QuartzCommerce.profileLower(data,false,t,lowerTab),modal.lastElementChild)}
 }
 function lastSeenCaption(p){if(!p)return '';if(p.online)return 'В сети';return p.lastSeen?'Был(а) '+new Intl.DateTimeFormat('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).format(p.lastSeen):'Нет данных о последнем визите'}
 async function decorateChat(t){
  if(t.type!=='direct')return;
  const epoch=serial;
- try{const p=await api('profile/get',{nick:t.nick});if(serial!==epoch||target?.nick!==t.nick)return;p.commerceProfile??=await QuartzCommerce.peer(t.nick).catch(()=>null);if(serial!==epoch||target?.nick!==t.nick)return;target.title=aliasFor(t.nick,trustedDisplayName(p,p.nick));const h=root.querySelector('header .title'),a=root.querySelector('header .avatar');if(h)verifiedName(h,target.title,p);if(a)a.replaceChildren(...profileAvatar(p).childNodes)}catch(e){if(e.name==='AbortError')return}
+ try{const p=await api('profile/get',{nick:t.nick});if(serial!==epoch||target?.nick!==t.nick)return;p.commerceProfile??=await QuartzCommerce.peer(t.nick).catch(()=>null);if(serial!==epoch||target?.nick!==t.nick)return;target.title=aliasFor(t.nick,trustedDisplayName(p,p.nick));const h=root.querySelector('header .title'),a=root.querySelector('header .avatar');if(h)verifiedName(h,target.title,p);if(a){a.replaceChildren(...profileAvatar(p).childNodes);QuartzPremium16.applyFrame(a,p)}}catch(e){if(e.name==='AbortError')return}
 }
 function startRoomView(){olderMessages=[];historyCursor=null;historyDone=false;lastHistory=null;wallVersion=null;wallRequest=false;wallImage=null;typingTime=0}
 function resetParity(){localAliases.clear();selectedPeers.clear();lastChatIndex=null;globalFilters={kind:'any'};globalSearchSerial++;startRoomView()}

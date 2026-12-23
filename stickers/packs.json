@@ -1,0 +1,321 @@
+{
+  "version": 1,
+  "packs": [
+    {
+      "id": "stickerpack-fox",
+      "name": "Лисички",
+      "slug": "fox",
+      "stickers": [
+        {
+          "id": "fox-01",
+          "name": "Радость",
+          "emoji": "😊",
+          "path": "stickers/fox/fox-01.png"
+        },
+        {
+          "id": "fox-02",
+          "name": "Смех",
+          "emoji": "😂",
+          "path": "stickers/fox/fox-02.png"
+        },
+        {
+          "id": "fox-03",
+          "name": "Любовь",
+          "emoji": "😍",
+          "path": "stickers/fox/fox-03.png"
+        },
+        {
+          "id": "fox-04",
+          "name": "Грусть",
+          "emoji": "😔",
+          "path": "stickers/fox/fox-04.png"
+        },
+        {
+          "id": "fox-05",
+          "name": "Злость",
+          "emoji": "😠",
+          "path": "stickers/fox/fox-05.png"
+        },
+        {
+          "id": "fox-06",
+          "name": "Удивление",
+          "emoji": "😲",
+          "path": "stickers/fox/fox-06.png"
+        },
+        {
+          "id": "fox-07",
+          "name": "Сон",
+          "emoji": "😴",
+          "path": "stickers/fox/fox-07.png"
+        },
+        {
+          "id": "fox-08",
+          "name": "Подмигивание",
+          "emoji": "😉",
+          "path": "stickers/fox/fox-08.png"
+        },
+        {
+          "id": "fox-09",
+          "name": "Слёзы",
+          "emoji": "😭",
+          "path": "stickers/fox/fox-09.png"
+        },
+        {
+          "id": "fox-10",
+          "name": "Праздник",
+          "emoji": "🥳",
+          "path": "stickers/fox/fox-10.png"
+        },
+        {
+          "id": "fox-11",
+          "name": "Смущение",
+          "emoji": "🥺",
+          "path": "stickers/fox/fox-11.png"
+        },
+        {
+          "id": "fox-12",
+          "name": "Растерянность",
+          "emoji": "🤔",
+          "path": "stickers/fox/fox-12.png"
+        }
+      ]
+    },
+    {
+      "id": "stickerpack-cat",
+      "name": "Котики",
+      "slug": "cat",
+      "stickers": [
+        {
+          "id": "cat-01",
+          "name": "Радость",
+          "emoji": "😊",
+          "path": "stickers/cat/cat-01.png"
+        },
+        {
+          "id": "cat-02",
+          "name": "Смех",
+          "emoji": "😂",
+          "path": "stickers/cat/cat-02.png"
+        },
+        {
+          "id": "cat-03",
+          "name": "Любовь",
+          "emoji": "😍",
+          "path": "stickers/cat/cat-03.png"
+        },
+        {
+          "id": "cat-04",
+          "name": "Грусть",
+          "emoji": "😔",
+          "path": "stickers/cat/cat-04.png"
+        },
+        {
+          "id": "cat-05",
+          "name": "Злость",
+          "emoji": "😠",
+          "path": "stickers/cat/cat-05.png"
+        },
+        {
+          "id": "cat-06",
+          "name": "Удивление",
+          "emoji": "😲",
+          "path": "stickers/cat/cat-06.png"
+        },
+        {
+          "id": "cat-07",
+          "name": "Сон",
+          "emoji": "😴",
+          "path": "stickers/cat/cat-07.png"
+        },
+        {
+          "id": "cat-08",
+          "name": "Подмигивание",
+          "emoji": "😉",
+          "path": "stickers/cat/cat-08.png"
+        },
+        {
+          "id": "cat-09",
+          "name": "Слёзы",
+          "emoji": "😭",
+          "path": "stickers/cat/cat-09.png"
+        },
+        {
+          "id": "cat-10",
+          "name": "Праздник",
+          "emoji": "🥳",
+          "path": "stickers/cat/cat-10.png"
+        },
+        {
+          "id": "cat-11",
+          "name": "Смущение",
+          "emoji": "🥺",
+          "path": "stickers/cat/cat-11.png"
+        },
+        {
+          "id": "cat-12",
+          "name": "Растерянность",
+          "emoji": "🤔",
+          "path": "stickers/cat/cat-12.png"
+        }
+      ]
+    },
+    {
+      "id": "stickerpack-memes",
+      "name": "Мемы без слов",
+      "slug": "memes",
+      "stickers": [
+        {
+          "id": "memes-01",
+          "name": "Косой взгляд",
+          "emoji": "👀",
+          "path": "stickers/memes/memes-01.png"
+        },
+        {
+          "id": "memes-02",
+          "name": "Фейспалм",
+          "emoji": "🤦",
+          "path": "stickers/memes/memes-02.png"
+        },
+        {
+          "id": "memes-03",
+          "name": "Подозрение",
+          "emoji": "🤨",
+          "path": "stickers/memes/memes-03.png"
+        },
+        {
+          "id": "memes-04",
+          "name": "Вот это да!",
+          "emoji": "🤯",
+          "path": "stickers/memes/memes-04.png"
+        },
+        {
+          "id": "memes-05",
+          "name": "Самодовольство",
+          "emoji": "😏",
+          "path": "stickers/memes/memes-05.png"
+        },
+        {
+          "id": "memes-06",
+          "name": "Паника",
+          "emoji": "😱",
+          "path": "stickers/memes/memes-06.png"
+        },
+        {
+          "id": "memes-07",
+          "name": "Без слов",
+          "emoji": "😐",
+          "path": "stickers/memes/memes-07.png"
+        },
+        {
+          "id": "memes-08",
+          "name": "Ахах!",
+          "emoji": "😂",
+          "path": "stickers/memes/memes-08.png"
+        },
+        {
+          "id": "memes-09",
+          "name": "Ну всё!",
+          "emoji": "😠",
+          "path": "stickers/memes/memes-09.png"
+        },
+        {
+          "id": "memes-10",
+          "name": "Ой всё",
+          "emoji": "😭",
+          "path": "stickers/memes/memes-10.png"
+        },
+        {
+          "id": "memes-11",
+          "name": "Победа!",
+          "emoji": "🥳",
+          "path": "stickers/memes/memes-11.png"
+        },
+        {
+          "id": "memes-12",
+          "name": "Чего?",
+          "emoji": "🤔",
+          "path": "stickers/memes/memes-12.png"
+        }
+      ]
+    },
+    {
+      "id": "stickerpack-emotions",
+      "name": "Кристальные эмоции",
+      "slug": "emotions",
+      "stickers": [
+        {
+          "id": "emotions-01",
+          "name": "Радость",
+          "emoji": "😊",
+          "path": "stickers/emotions/emotions-01.png"
+        },
+        {
+          "id": "emotions-02",
+          "name": "Смех",
+          "emoji": "😂",
+          "path": "stickers/emotions/emotions-02.png"
+        },
+        {
+          "id": "emotions-03",
+          "name": "Любовь",
+          "emoji": "😍",
+          "path": "stickers/emotions/emotions-03.png"
+        },
+        {
+          "id": "emotions-04",
+          "name": "Грусть",
+          "emoji": "😔",
+          "path": "stickers/emotions/emotions-04.png"
+        },
+        {
+          "id": "emotions-05",
+          "name": "Злость",
+          "emoji": "😠",
+          "path": "stickers/emotions/emotions-05.png"
+        },
+        {
+          "id": "emotions-06",
+          "name": "Удивление",
+          "emoji": "😲",
+          "path": "stickers/emotions/emotions-06.png"
+        },
+        {
+          "id": "emotions-07",
+          "name": "Сон",
+          "emoji": "😴",
+          "path": "stickers/emotions/emotions-07.png"
+        },
+        {
+          "id": "emotions-08",
+          "name": "Подмигивание",
+          "emoji": "😉",
+          "path": "stickers/emotions/emotions-08.png"
+        },
+        {
+          "id": "emotions-09",
+          "name": "Слёзы",
+          "emoji": "😭",
+          "path": "stickers/emotions/emotions-09.png"
+        },
+        {
+          "id": "emotions-10",
+          "name": "Праздник",
+          "emoji": "🥳",
+          "path": "stickers/emotions/emotions-10.png"
+        },
+        {
+          "id": "emotions-11",
+          "name": "Смущение",
+          "emoji": "🥺",
+          "path": "stickers/emotions/emotions-11.png"
+        },
+        {
+          "id": "emotions-12",
+          "name": "Растерянность",
+          "emoji": "🤔",
+          "path": "stickers/emotions/emotions-12.png"
+        }
+      ]
+    }
+  ]
+}

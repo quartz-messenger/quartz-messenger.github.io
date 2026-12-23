@@ -61,14 +61,14 @@
   }
   start(account) {if(this.account!==account){this.clear();this.account=account;}}
   clear() {this.generation++;this.items=[];this.account=null;this.running=false;this.changed();}
-  enqueue(target,body,replyToId=null) {
+  enqueue(target,body,replyToId=null,visual={}) {
    if(!this.account)throw new Error('Необходим вход');
    if(!target||!['direct','room','saved'].includes(target.type)||!target.nick||!body?.trim())throw new Error('Некорректное сообщение');
    if(target.type==='room'&&(!Number.isSafeInteger(target.createdAt)||target.createdAt<=0||target.canPost===false))throw new Error('Сначала дождись загрузки чата и прав на отправку');
    if(target.type==='saved'&&target.nick!==this.account)throw new Error('Необходим вход');
    if(this.items.length>=this.limit)throw new Error('Очередь заполнена, дождись отправки сообщений');
    const now=this.clock(),clientId=this.id();
-   const data={nick:target.nick,body:body.trim(),clientId,...(replyToId?{replyToId}:{}),...(target.type==='saved'?{saved:true}:{}),...(target.type==='room'?{roomCreatedAt:target.createdAt}:{})};
+   const data={nick:target.nick,body:body.trim(),clientId,...(visual.stickerId?{stickerId:visual.stickerId}:{}),...(visual.effectId?{effectId:visual.effectId}:{}),...(replyToId?{replyToId}:{}),...(target.type==='saved'?{saved:true}:{}),...(target.type==='room'?{roomCreatedAt:target.createdAt}:{})};
    const item={id:clientId,key:roomKey(target),target:{...target},path:target.type==='room'?'rooms/send':'send',data,status:'waiting',createdAt:now,attempts:0,nextAt:now};
    this.items.push(item);this.changed();return item;
   }

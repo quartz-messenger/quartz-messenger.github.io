@@ -19,11 +19,13 @@
    if(!t||!d||!nick.test(t.nick)||!['direct','room','saved'].includes(t.type)||t.type==='saved'&&t.nick!==account)throw Error('Invalid destination');
    if(t.type==='room'&&(!Number.isSafeInteger(t.createdAt)||t.createdAt<=0||d.roomCreatedAt!==t.createdAt))throw Error('Invalid room generation');
    if(typeof d.body!=='string'||!d.body.trim()||[...d.body].length>2000||d.nick!==t.nick||!uuid.test(d.clientId)||d.clientId!==item.id||ids.has(item.id))throw Error('Invalid message');
+   if(d.stickerId!=null&&!/^(fox|cat|memes|emotions)-(0[1-9]|1[0-2])$/.test(d.stickerId))throw Error('Invalid sticker');
+   if(d.effectId!=null&&!/^(love-(hearts|petals|sparks)|celebration-(confetti|stars|fireworks)|cosmos-(comets|glow|constellations)|magic-(crystals|runes|fireflies))$/.test(d.effectId))throw Error('Invalid effect');
    if(d.replyToId!=null&&(!Number.isSafeInteger(d.replyToId)||d.replyToId<=0))throw Error('Invalid reply');
    if(!['waiting','sending','failed'].includes(item.status))throw Error('Invalid status');
    ids.add(item.id);
    const target={type:t.type,nick:t.nick,title:String(t.title||'').slice(0,100),...(t.type==='room'?{createdAt:t.createdAt,canPost:t.canPost!==false}:{})};
-   const data={nick:t.nick,body:d.body,clientId:d.clientId,...(d.replyToId?{replyToId:d.replyToId}:{}),...(t.type==='saved'?{saved:true}:{}),...(t.type==='room'?{roomCreatedAt:t.createdAt}:{})};
+   const data={nick:t.nick,body:d.body,clientId:d.clientId,...(d.stickerId?{stickerId:d.stickerId}:{}),...(d.effectId?{effectId:d.effectId}:{}),...(d.replyToId?{replyToId:d.replyToId}:{}),...(t.type==='saved'?{saved:true}:{}),...(t.type==='room'?{roomCreatedAt:t.createdAt}:{})};
    result.push({id:item.id,key:QuartzOffline.roomKey(target),target,path:t.type==='room'?'rooms/send':'send',data,status:item.status==='failed'?'failed':'waiting',
     createdAt:Number.isSafeInteger(item.createdAt)?item.createdAt:now,attempts:Math.max(0,Math.min(10000,Number.isSafeInteger(item.attempts)?item.attempts:0)),
     nextAt:restore?Math.min(now+30000,Math.max(now,Number.isSafeInteger(item.nextAt)?item.nextAt:now)):(Number.isSafeInteger(item.nextAt)?item.nextAt:now),
