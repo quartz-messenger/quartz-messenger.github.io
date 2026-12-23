@@ -1,0 +1,10 @@
+.quartz-offline-banner{display:flex;align-items:center;justify-content:center;flex:none;padding:0 12px;color:var(--muted);gap:8px;font-size:13px}
+.quartz-offline-banner button{font-size:13px;min-height:36px;padding:5px 10px}
+.quartz-pending{display:flex;flex-direction:column;align-self:stretch;gap:6px;flex:none;padding:4px 0}
+.quartz-pending .msg{opacity:.80;border:1px dashed var(--line);min-width:min(160px,85%)}
+.quartz-pending .pending-status{display:block;color:inherit;font-size:12px;opacity:.8;margin-top:8px}
+.quartz-pending .pending-actions{display:flex;gap:3px;flex-wrap:wrap}
+.quartz-pending .pending-actions button{font-size:13px;color:inherit;min-height:38px;padding:3px 7px}
+.quartz-pending-card{white-space:pre-wrap;overflow-wrap:anywhere}
+
+.quartz-pending{overflow-y:auto;max-height:min(35dvh,260px);padding:4px 13px}.quartz-pending .msg{flex:none}
