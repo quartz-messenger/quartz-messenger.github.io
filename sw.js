@@ -1,7 +1,7 @@
 const ROOT=new URL(self.registration.scope);
 const PREFIX='quartz-pages-shell:'+ROOT.pathname+':';
-const CACHE=PREFIX+'v1.0-rc2';
-const SHELL=new Map(['','index.html','app.js','parity.js','push.js','style.css','media.js','media-ui.js','media.css','offline.js','offline-durable.js','offline-ui.js','offline.css','manifest.webmanifest','icon-192.png','icon-512.png','quartz_send.wav','quartz_receive.wav','quartz_warning.wav'].map(p=>{const url=new URL(p,ROOT).href;return [url,url]}));
+const CACHE=PREFIX+'v1.0-rc3-session';
+const SHELL=new Map(['','index.html','app.js','session.js','parity.js','push.js','style.css','media.js','media-ui.js','media.css','offline.js','offline-durable.js','offline-ui.js','offline.css','manifest.webmanifest','icon-192.png','icon-512.png','quartz_send.wav','quartz_receive.wav','quartz_warning.wav'].map(p=>{const url=new URL(p,ROOT).href;return [url,url]}));
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(async c=>{for(const url of SHELL.keys())await c.add(new Request(url,{cache:'reload',credentials:'omit'}))})));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith(PREFIX)&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{
