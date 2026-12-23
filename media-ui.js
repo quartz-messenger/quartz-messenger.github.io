@@ -11,8 +11,8 @@ const QuartzMediaUI=(()=>{
  }
  async function crop(blob,ctx=context()){if(!ctx.valid())return;await QuartzEditor17.photo(blob,'sticker',async out=>{if(!ctx.valid())return;const b=await QuartzMedia.cropSticker(out,1,0,0);const saved=await QuartzMedia.save(b);if(ctx.valid()){closeModal();notify(saved?'Стикер добавлен':'Стикер добавлен до выхода из аккаунта');await stickers()}},stickers)}
  async function stickers(){
-  const ctx=context();if(!ctx.valid())return;
-  const rows=await QuartzMedia.list();if(!ctx.valid())return;
+  const ready=modalGuard(),ctx=context();if(!ctx.valid())return;
+  const rows=await QuartzMedia.list();if(!ctx.valid()||!ready())return;
   const picker=E('input');picker.type='file';picker.accept='image/png,image/jpeg,image/gif,image/webp';picker.hidden=true;picker.addEventListener('change',()=>{const blob=picker.files?.[0];if(blob)crop(blob,ctx).catch(fail);picker.value=''});
   const grid=E('div','quartz-sticker-grid');
   // Open the new dialog before allocating preview URLs. closeModal revokes old URLs.
