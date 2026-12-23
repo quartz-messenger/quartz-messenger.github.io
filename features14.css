@@ -1,0 +1,66 @@
+/* QUARTZ 1.4 compact Material 3 surfaces. */
+.messages{gap:4px;padding:5px 10px 10px}
+.msg{padding:7px 10px;border-radius:17px 17px 17px 5px}
+.msg.mine{border-radius:17px 17px 5px 17px}
+.msg .date{margin-top:2px}.msg .message-menu{min-height:20px;padding:0 2px}
+.q-inline-reactions{display:flex;flex-wrap:wrap;gap:3px;margin:4px 0 1px;clear:both}
+.q-reaction{min-height:29px;font-size:12px;padding:2px 7px;background:color-mix(in srgb,currentColor 11%,transparent);color:inherit;border:1px solid transparent;line-height:1.1}
+.q-reaction.mine-reaction{border-color:currentColor}
+.q-chat-row{min-height:76px;padding:7px 10px;gap:10px}
+.q-chat-row .avatar{width:53px;height:53px;font-size:24px}
+.q-chat-row .identity strong{font-size:15px;line-height:1.2}
+.q-chat-row .identity>small{font-size:11px;line-height:1.3}
+.q-chat-preview{display:block;color:var(--muted);font-size:13px;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.home-header .connection{position:relative;display:grid;align-content:center;justify-items:center;gap:2px;max-width:45%;transition:padding .24s ease,max-width .24s ease}
+.home-header .connection::before{display:none}
+.q-status-caption::before{content:'●';font-size:9px;margin-right:5px}
+.q-status-details{display:block;max-height:0;max-width:0;opacity:0;overflow:hidden;font-size:10px;color:inherit;transition:max-height .25s ease,max-width .25s ease,opacity .18s ease;white-space:nowrap}
+.home-header .connection[aria-expanded=true]{padding:10px 12px;max-width:63%}
+.connection[aria-expanded=true] .q-status-details{max-height:28px;max-width:230px;opacity:1}
+.q-tabs{display:flex;gap:6px;overflow-x:auto;margin:8px 0;padding:2px 0;scrollbar-width:thin}
+.q-tabs button{min-height:40px;white-space:nowrap;background:var(--field);color:var(--muted)}
+.q-tabs button[aria-pressed=true]{background:var(--bubble);color:var(--onbubble)}
+.q-emoji-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px}
+.q-emoji{font-size:24px;padding:0;min-height:44px}
+.q-default-sticker{padding:5px 3px;display:grid;align-items:center;justify-items:center;background:var(--field);border-radius:18px;gap:3px;min-width:0}
+.q-default-sticker img{width:100%;aspect-ratio:1;object-fit:contain}
+.q-default-sticker small{font-size:10px;text-align:center;line-height:1.2}
+.q-media-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;animation:q-picker .22s ease-out}
+.q-media-tile{min-height:100px;border-radius:18px;background:var(--field);display:grid;justify-items:center;align-content:center;gap:8px;padding:6px;color:var(--ink)}
+.q-media-tile>span{font-size:28px;color:var(--accent)}
+.q-media-tile>strong{font-size:12px;text-align:center}
+.q-chosen-media{display:grid;gap:5px;margin:8px 0;max-height:33dvh;overflow:auto}
+.q-picked{display:flex;align-items:center;gap:7px;padding:4px;background:var(--field);border-radius:14px}
+.q-picked>img{width:52px;height:52px;object-fit:cover;border-radius:10px}.q-picked>small{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@keyframes q-picker{from{transform:translateY(12px);opacity:0}to{transform:translateY(0);opacity:1}}
+nav button{min-width:0;padding:5px 1px;font-size:11px}
+nav button .tab-icon{min-width:48px;padding:4px 13px}
+.premium-mark{display:inline-grid;vertical-align:middle;place-items:center;margin-left:4px;line-height:1;min-width:18px;height:18px;border-radius:50%;border:1.5px solid currentColor;font-size:12px;color:#dab86a;font-weight:800;white-space:nowrap}
+.profile-card .premium-mark{color:#ffdc85}
+.q-level{display:grid;gap:5px;padding:10px;border-radius:15px;background:#0002;min-width:0}
+.q-level-progress{width:100%;height:8px;accent-color:var(--accent)}
+.q-between{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.q-shop-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.q-product.card{margin:0;padding:10px;align-content:start;min-width:0;gap:6px;border-radius:20px}
+.q-product strong,.q-gift-tile strong{font-size:14px;overflow-wrap:anywhere}
+.q-product small{font-size:11px}
+.q-product button{font-size:12px;min-height:38px;padding:6px 9px}
+.q-gift-art{display:grid;place-items:center;aspect-ratio:1.4;max-width:100%;border-radius:14px;background:var(--field);font-size:38px;overflow:hidden}
+.q-gift-art img{width:100%;height:100%;object-fit:contain}
+.q-gift-tile{display:grid;gap:4px;padding:6px;border-radius:15px;background:var(--field);min-width:0}
+.q-gift-tile small{font-size:11px;overflow-wrap:anywhere}
+.q-amount{font-size:28px}.q-balance{padding:18px}
+.q-countdown{display:block}
+.q-theme-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0}
+.q-theme-choice{border-radius:16px;background:var(--field);padding:6px 2px;display:grid;gap:3px;justify-items:center;font-size:12px;min-width:0}
+.q-theme-choice small{font-size:10px;color:var(--muted)}
+.q-swatch{display:block;width:40px;height:40px;border-radius:50%;border:1px solid var(--line)}
+.q-theme-preview,.q-custom-preview{height:56px;border-radius:13px;border:1px solid var(--line)}
+.q-admin-user{display:flex;gap:4px;align-items:center;min-width:0;padding:4px 0;border-bottom:1px solid var(--line)}
+.q-admin-user button{font-size:12px;padding:6px 8px;min-height:34px}
+.q-admin-product{text-align:left;color:var(--ink);background:var(--field);border-radius:14px}
+.q-admin-stats .q-between strong{font-size:14px}
+@media(max-width:370px){.q-theme-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.q-emoji-grid{grid-template-columns:repeat(5,minmax(0,1fr))}.q-shop-grid{gap:6px}}
+.q-owner-dock{gap:2px;padding-inline:5px}
+.q-owner-dock button{padding-inline:0;min-width:0;font-size:10px}
+.q-owner-dock button .tab-icon{min-width:38px;padding:4px 8px}

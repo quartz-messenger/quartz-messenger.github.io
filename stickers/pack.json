@@ -1,0 +1,62 @@
+[
+  {
+    "id": "hello",
+    "title": "Привет",
+    "file": "hello.png"
+  },
+  {
+    "id": "love",
+    "title": "Люблю",
+    "file": "love.png"
+  },
+  {
+    "id": "laugh",
+    "title": "Смешно",
+    "file": "laugh.png"
+  },
+  {
+    "id": "cry",
+    "title": "Грустно",
+    "file": "cry.png"
+  },
+  {
+    "id": "angry",
+    "title": "Злюсь",
+    "file": "angry.png"
+  },
+  {
+    "id": "surprise",
+    "title": "Ого!",
+    "file": "surprise.png"
+  },
+  {
+    "id": "sleep",
+    "title": "Спокойной ночи",
+    "file": "sleep.png"
+  },
+  {
+    "id": "cool",
+    "title": "Круто!",
+    "file": "cool.png"
+  },
+  {
+    "id": "yes",
+    "title": "Да!",
+    "file": "yes.png"
+  },
+  {
+    "id": "no",
+    "title": "Нет",
+    "file": "no.png"
+  },
+  {
+    "id": "thanks",
+    "title": "Спасибо",
+    "file": "thanks.png"
+  },
+  {
+    "id": "party",
+    "title": "Ура!",
+    "file": "party.png"
+  }
+]
