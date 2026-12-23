@@ -8,7 +8,7 @@ let globalFilters={kind:'any'},globalSearchSerial=0;
 function storageRead(key,fallback){try{return localStorage.getItem('qrtx-quartz-web:'+key)??fallback}catch{return fallback}}
 function storageWrite(key,value){try{localStorage.setItem('qrtx-quartz-web:'+key,value)}catch{}}
 function applyAppearance(){
- const color=storageRead('color',storageRead('quartz-color','coral'));
+ const color='coral';
  const mode=storageRead('mode','auto');
  document.documentElement.dataset.color=quartzPalettes.some(x=>x[0]===color)?color:'coral';
  document.documentElement.dataset.mode=['light','dark','auto'].includes(mode)?mode:'auto';
@@ -24,6 +24,7 @@ function trustedDisplayName(p,fallback){const text=String(p?.displayName||fallba
 function verifiedName(el,text,p){
  el.replaceChildren(document.createTextNode(text));
  if(isVerified(p)){const badge=E('span','verified-mark','✓');badge.setAttribute('role','img');badge.setAttribute('aria-label','Подтверждённый профиль');badge.title='Подтверждённый профиль';el.append(badge)}
+ const premium=QuartzCommerce.badge(p);if(premium)el.append(premium);
  return el;
 }
 function profileAvatar(p){
@@ -66,15 +67,15 @@ async function peerProfile(t){
  if(t.type==='saved')return;
  const epoch=serial,p=await api('profile/get',{nick:t.nick});
  if(serial!==epoch)return;
- const shown=aliasFor(t.nick,trustedDisplayName(p,p.nick)),a=field('Имя только у меня','text',aliases.get(t.nick)||'');
- dialog('Профиль',append(E('div','card '+tintClass(p)),profileAvatar(p),verifiedName(E('strong'),shown,p),E('small','','@'+p.nick),E('small','',lastSeenCaption(p.peerState)),a,button('Сохранить локальное имя',async()=>{if(a.value.trim())aliases.set(t.nick,a.value.trim().slice(0,48));else aliases.delete(t.nick);if(target?.nick===t.nick){target.title=aliasFor(t.nick,trustedDisplayName(p,p.nick));const h=root.querySelector('header .title');if(h)verifiedName(h,target.title,p)}const stored=await localAliases.save();closeModal();notify(stored?'Имя изменено только у тебя':'Имя изменено до закрытия приложения')},'primary')));
- if(t.type==='direct')mountSharedMaterials(t,modal);
+ const data=await QuartzCommerce.peer(t.nick).catch(()=>p.commerceProfile??null);if(serial!==epoch)return;p.commerceProfile=data;const shown=aliasFor(t.nick,trustedDisplayName(p,p.nick)),a=field('Имя только у меня','text',aliases.get(t.nick)||'');
+ dialog('Профиль',append(E('div','card '+tintClass(p)),profileAvatar(p),verifiedName(E('strong'),shown,p),E('small','','@'+p.nick),E('small','',lastSeenCaption(p.peerState)),data?QuartzCommerce.profileStats(data):null,a,button('Сохранить локальное имя',async()=>{if(a.value.trim())aliases.set(t.nick,a.value.trim().slice(0,48));else aliases.delete(t.nick);if(target?.nick===t.nick){p.commerceProfile??=await QuartzCommerce.peer(t.nick).catch(()=>null);if(serial!==epoch||target?.nick!==t.nick)return;target.title=aliasFor(t.nick,trustedDisplayName(p,p.nick));const h=root.querySelector('header .title');if(h)verifiedName(h,target.title,p)}const stored=await localAliases.save();closeModal();notify(stored?'Имя изменено только у тебя':'Имя изменено до закрытия приложения')},'primary')));
+ if(data)modal.insertBefore(QuartzCommerce.giftSection(data),modal.lastElementChild);if(t.type==='direct')mountSharedMaterials(t,modal);
 }
 function lastSeenCaption(p){if(!p)return '';if(p.online)return 'В сети';return p.lastSeen?'Был(а) '+new Intl.DateTimeFormat('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).format(p.lastSeen):'Нет данных о последнем визите'}
 async function decorateChat(t){
  if(t.type!=='direct')return;
  const epoch=serial;
- try{const p=await api('profile/get',{nick:t.nick});if(serial!==epoch||target?.nick!==t.nick)return;target.title=aliasFor(t.nick,trustedDisplayName(p,p.nick));const h=root.querySelector('header .title'),a=root.querySelector('header .avatar');if(h)verifiedName(h,target.title,p);if(a)a.replaceChildren(...profileAvatar(p).childNodes)}catch(e){if(e.name==='AbortError')return}
+ try{const p=await api('profile/get',{nick:t.nick});if(serial!==epoch||target?.nick!==t.nick)return;p.commerceProfile??=await QuartzCommerce.peer(t.nick).catch(()=>null);if(serial!==epoch||target?.nick!==t.nick)return;target.title=aliasFor(t.nick,trustedDisplayName(p,p.nick));const h=root.querySelector('header .title'),a=root.querySelector('header .avatar');if(h)verifiedName(h,target.title,p);if(a)a.replaceChildren(...profileAvatar(p).childNodes)}catch(e){if(e.name==='AbortError')return}
 }
 function startRoomView(){olderMessages=[];historyCursor=null;historyDone=false;lastHistory=null;wallVersion=null;wallRequest=false;wallImage=null;typingTime=0}
 function resetParity(){localAliases.clear();selectedPeers.clear();lastChatIndex=null;globalFilters={kind:'any'};globalSearchSerial++;startRoomView()}

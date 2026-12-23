@@ -1,7 +1,7 @@
 const ROOT=new URL(self.registration.scope);
 const PREFIX='quartz-pages-shell:'+ROOT.pathname+':';
-const CACHE=PREFIX+'v1.3.0';
-const SHELL=new Map(['','index.html','app.js','drafts.js','shared.js','update.js','session.js','parity.js','push.js','style.css','media.js','media-ui.js','media.css','offline.js','offline-durable.js','offline-ui.js','offline.css','manifest.webmanifest','icon-192.png','icon-512.png','quartz_send.wav','quartz_receive.wav','quartz_warning.wav'].map(p=>{const url=new URL(p,ROOT).href;return [url,url]}));
+const CACHE=PREFIX+'v1.4.0';
+const SHELL=new Map(['','index.html','app.js','commerce.js','features14.js','features14.css','stickers/hello.png','stickers/love.png','stickers/laugh.png','stickers/cry.png','stickers/angry.png','stickers/surprise.png','stickers/sleep.png','stickers/cool.png','stickers/yes.png','stickers/no.png','stickers/thanks.png','stickers/party.png','stickers/pack.json','drafts.js','shared.js','update.js','session.js','parity.js','push.js','style.css','media.js','media-ui.js','media.css','offline.js','offline-durable.js','offline-ui.js','offline.css','manifest.webmanifest','icon-192.png','icon-512.png','quartz_send.wav','quartz_receive.wav','quartz_warning.wav'].map(p=>{const url=new URL(p,ROOT).href;return [url,url]}));
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(async c=>{for(const url of SHELL.keys())await c.add(new Request(url,{cache:'reload',credentials:'omit'}))})));
 self.addEventListener('message',e=>{if(e.data?.type==='QUARTZ_APPLY_UPDATE'&&e.source?.url?.startsWith(ROOT.href))e.waitUntil(self.skipWaiting())});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith(PREFIX)&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));

@@ -15,7 +15,7 @@ globalThis.QuartzMedia=(()=>{
   if(b.length<32||b.length>MAX)bad();
   const v=new DataView(b.buffer,b.byteOffset,b.byteLength),u32=i=>v.getUint32(i),u64=i=>Number(v.getBigUint64(i)),tag=i=>String.fromCharCode(...b.subarray(i,i+4));
   let seen=0;
-  function boxes(s,e){const a=[];for(let p=s;p<e;){if(++seen>4096||p+8>e)bad();let n=u32(p),h=8;if(n===1){if(p+16>e)bad();n=u64(p+8);h=16}else if(n===0)n=e-p;if(!Number.isSafeInteger(n)||n<h||p+n>e)bad();a.push({t:tag(p+4),s:p+h,e:p+n});p+=n}return a}
+  function boxes(s,e){const a=[];for(let p=s;p<e;){if(++seen>(kind==='voice'?24000:4096)||p+8>e)bad();let n=u32(p),h=8;if(n===1){if(p+16>e)bad();n=u64(p+8);h=16}else if(n===0)n=e-p;if(!Number.isSafeInteger(n)||n<h||p+n>e)bad();a.push({t:tag(p+4),s:p+h,e:p+n});p+=n}return a}
   const children=x=>boxes(x.s,x.e),one=(a,t)=>a.find(x=>x.t===t),need=(x,n)=>{if(!x||x.s+n>x.e)bad();return x.s};
   const top=boxes(0,b.length);if(top[0]?.t!=='ftyp'||!top.some(x=>x.t==='mdat'&&x.e>x.s))bad();
   const moov=one(top,'moov'),movie=moov&&children(moov),mvhd=movie&&one(movie,'mvhd');
@@ -65,12 +65,12 @@ globalThis.QuartzMedia=(()=>{
     }
    }
    seconds=Math.max(0,...[...tracks.values()].filter(t=>t.total>0).map(t=>Math.max(t.total,t.last-t.first)/t.timescale));
-   if(!Number.isFinite(seconds)||seconds<=0||seconds>60)bad();
+   if(!Number.isFinite(seconds)||seconds<=0||seconds>(kind==='voice'?600:60))bad();
    const ticks=Math.ceil(seconds*scale);if(!Number.isSafeInteger(ticks)||(!wide&&ticks>0xffffffff))bad();
    if(wide)v.setBigUint64(pos,BigInt(ticks));else v.setUint32(pos,ticks);
    seconds=ticks/scale;
   }
-  if(!Number.isFinite(seconds)||seconds<=0||seconds>60)bad();
+  if(!Number.isFinite(seconds)||seconds<=0||seconds>(kind==='voice'?600:60))bad();
   return {bytes:b,durationMs:Math.round(seconds*1000)};
  }
  function req(r){return new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
@@ -201,7 +201,7 @@ globalThis.QuartzMedia=(()=>{
   if(record)return;const mime=recorderMime(kind);if(!mime){ctx.notify('Браузер не поддерживает совместимую запись MP4. На iPhone открой Safari.');return}
   const r={kind,ctx,held:true,locked:false,discard:false,chunks:[],bytes:0,facing:preferredFacing};record=r;
   try{
-   r.stream=await navigator.mediaDevices.getUserMedia(kind==='voice'?{audio:{echoCancellation:true,noiseSuppression:true},video:false}:{audio:true,video:preferredConstraints(r.facing)});
+   r.stream=await navigator.mediaDevices.getUserMedia(kind==='voice'?{audio:{channelCount:{ideal:1},echoCancellation:true,noiseSuppression:true},video:false}:{audio:true,video:preferredConstraints(r.facing)});
    if(record!==r||!r.held||!ctx.valid()){stopTracks(r.stream);if(record===r)record=null;return}
    const overlay=make('div','quartz-record-overlay'),line=make('div','quartz-record-line','● 0:00 · отпусти, чтобы отправить');r.overlay=overlay;
    const controls=make('div','quartz-record-controls');
@@ -215,7 +215,7 @@ globalThis.QuartzMedia=(()=>{
    }
    overlay.append(line,controls);document.body.append(overlay);r.preview?.play().catch(()=>{});
    if(kind==='circle')recorderStream=stableCircle(r)||r.stream;
-   const options={mimeType:mime,audioBitsPerSecond:64000,...(kind==='circle'?{videoBitsPerSecond:950000}:{})};
+   const options={mimeType:mime,audioBitsPerSecond:kind==='voice'?40000:64000,...(kind==='circle'?{videoBitsPerSecond:950000}:{})};
    try{r.rec=new MediaRecorder(recorderStream,options)}catch(e){
     if(recorderStream===r.stream)throw e;
     cancelAnimationFrame(r.drawFrame||0);stopTracks(r.canvasStream);r.canvasStream=null;r.stableStream=null;
@@ -223,14 +223,14 @@ globalThis.QuartzMedia=(()=>{
    }
    if(kind==='circle'&&!r.stableStream){r.flip.disabled=true;r.flip.title='Браузер не поддерживает смену камеры во время записи';r.flip.textContent='Камеру можно выбрать до записи'}
    r.send=action('Отправить',()=>finishRecording(true,r));action('Отмена',()=>finishRecording(false,r));
-   r.rec.ondataavailable=e=>{if(e.data.size){r.chunks.push(e.data);r.bytes+=e.data.size;if(r.bytes>MAX&&r.rec.state==='recording')finishRecording(false,r)}};
+   r.rec.ondataavailable=e=>{if(e.data.size){r.chunks.push(e.data);r.bytes+=e.data.size;if(r.bytes>MAX-512*1024&&r.rec.state==='recording')finishRecording(r.bytes<=MAX,r)}};
    r.rec.onerror=()=>{ctx.notify('Ошибка записи. Если камера не переключается, выбери её до записи.');finishRecording(false,r)};
    r.rec.onstop=async()=>{
     finishing++;releaseRecording(r);ctx.activity?.(null);if(record===r)record=null;
     try{if(r.discard||!ctx.valid()||performance.now()-r.started<420)return;const blob=new Blob(r.chunks);if(blob.size>MAX||!blob.size)throw Error('Запись должна быть до 15 МБ');const normalized=normalizeMp4(await blob.arrayBuffer(),kind);if(!ctx.valid())return;const file=new File([normalized.bytes],kind==='voice'?'Голосовое.m4a':'Видеокружок.mp4',{type:kind==='voice'?'audio/mp4':'video/mp4'});await ctx.upload(file,{kind,durationMs:normalized.durationMs,clientId:crypto.randomUUID()})}
     catch(e){ctx.error(e)}finally{finishing--}
    };
-   r.started=performance.now();r.rec.start(500);ctx.activity?.(kind);r.activityTimer=setInterval(()=>ctx.activity?.(kind),4500);r.limit=setTimeout(()=>finishRecording(true,r),58000);r.timer=setInterval(()=>{line.textContent='● '+durationLabel(performance.now()-r.started)+(r.locked?' · запись закреплена':' · отпусти для отправки, свайп ↑ — закрепить')},250);
+   r.started=performance.now();r.rec.start(500);ctx.activity?.(kind);r.activityTimer=setInterval(()=>ctx.activity?.(kind),4500);r.limit=setTimeout(()=>finishRecording(true,r),kind==='voice'?598000:58000);r.timer=setInterval(()=>{line.textContent='● '+durationLabel(performance.now()-r.started)+(r.locked?' · запись закреплена':' · отпусти для отправки, свайп ↑ — закрепить')},250);
   }catch(e){if(record===r)record=null;releaseRecording(r);if(r.held)ctx.notify(e.name==='NotAllowedError'?'Разреши микрофон и камеру в настройках Safari':'Не удалось начать запись')}
  }
  function finishRecording(send,r=record){if(!r||record!==r)return;r.held=false;r.locked=false;r.discard=!send;clearTimeout(r.limit);clearInterval(r.timer);clearInterval(r.activityTimer);if(!r.rec){record=null;stopRecordingTracks(r);return}if(r.rec.state==='recording')r.rec.stop()}

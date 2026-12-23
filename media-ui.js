@@ -28,7 +28,7 @@ const QuartzMediaUI=(()=>{
   const picker=E('input');picker.type='file';picker.accept='image/png,image/jpeg,image/gif,image/webp';picker.hidden=true;picker.addEventListener('change',()=>{const blob=picker.files?.[0];if(blob)crop(blob,ctx).catch(fail);picker.value=''});
   const grid=E('div','quartz-sticker-grid');
   // Open the new dialog before allocating preview URLs. closeModal revokes old URLs.
-  dialog('Мои стикеры',button('Эмодзи',emojiMenu,'pill'),button('+ Из изображения',()=>picker.click(),'pill'),picker,grid,E('small','','До 50 стикеров, по 1 МБ. Коллекция хранится на этом устройстве.'));
+  dialog('Стикеры и эмодзи',QuartzFeatures.tabs('mine'),button('+ Из изображения',()=>picker.click(),'pill'),picker,grid,E('small','','До 50 стикеров, по 1 МБ. Коллекция хранится на этом устройстве.'));
   if(!rows.length)grid.append(E('small','','Добавь стикер из изображения или сообщения.'));
   for(const row of rows){
    const cell=E('div','quartz-sticker-cell');
