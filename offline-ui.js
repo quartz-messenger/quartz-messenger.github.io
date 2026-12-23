@@ -2,7 +2,13 @@
 const quartzMediaCache=new QuartzOffline.PrivateMediaCache();
 const quartzDurable=new QuartzDurableOutbox.EncryptedOutbox();
 let quartzPersisted=Promise.resolve(false),quartzRestoreInProgress=false,quartzQueuePersisting=false;
+const quartzDraftFallback=new Map();
 const quartzOutbox=new QuartzOffline.TextQueue({changed:()=>{
+ for(const [id,draft] of quartzDraftFallback){
+  const item=quartzOutbox.items.find(q=>q.id===id);
+  if(item?.status==='accepted'){quartzDraftFallback.delete(id);void QuartzDrafts.consume(draft.target,draft.text)}
+  else if(!item)quartzDraftFallback.delete(id);
+ }
  renderOfflineQueue();
  if(!quartzRestoreInProgress&&quartzDurable.available&&quartzOutbox.account===me){
   quartzPersisted=quartzDurable.save(quartzOutbox.items);
@@ -22,7 +28,7 @@ async function unlockOffline(account,password){
  }catch(e){if(e?.name!=='AbortError')notify('Зашифрованное хранилище недоступно');}
  finally{quartzRestoreInProgress=false;renderOfflineQueue();}
 }
-function closeOffline(){quartzDurable.close();quartzOutbox.clear();quartzMediaCache.clear();}
+function closeOffline(){quartzDraftFallback.clear();quartzDurable.close();quartzOutbox.clear();quartzMediaCache.clear();}
 async function allowOfflineLogout(){
  // Flush the latest accepted-state snapshot too; a restored older snapshot can
  // only retry the same client ID, but persisting acknowledgement avoids it.
@@ -106,13 +112,15 @@ async function queueSendText(){
  quartzQueuePersisting=true;if(sendButton)sendButton.disabled=true;
  try {
   quartzOutbox.start(me);
-  quartzOutbox.enqueue(target,body,pendingReply);
+  const draftText=input.value,draftTarget={...target};
+  const queued=quartzOutbox.enqueue(target,body,pendingReply);
+  quartzDraftFallback.set(queued.id,{target:draftTarget,text:draftText});
   // Clear synchronously after successful enqueue, before asynchronous encryption.
   // This cannot erase new text typed while encryption/IndexedDB is in progress.
-  input.value='';input.dispatchEvent(new Event('input',{bubbles:true}));
+  input.value='';const event=new Event('input',{bubbles:true});event.quartzQueueClear=true;input.dispatchEvent(event);
   reply=null;const p=document.getElementById('reply');if(p)p.hidden=true;
   retry=null;renderOfflineQueue();
-  if(quartzDurable.available){const saved=await quartzPersisted;if(!saved&&me===owner&&sessionEpoch===epoch)notify('Очередь сохранена только в памяти');}
+  if(quartzDurable.available){const saved=await quartzPersisted;if(me===owner&&sessionEpoch===epoch){if(saved){quartzDraftFallback.delete(queued.id);await QuartzDrafts.consume(draftTarget,draftText)}else notify('Очередь только в памяти. Черновик сохранён до отправки.')}}
   if(me!==owner||sessionEpoch!==epoch)return;
   if(navigator.onLine===false)notify(quartzDurable.available?'Сообщение в зашифрованной очереди':'Сообщение в очереди. Не закрывай веб-приложение.');
  } finally {

@@ -47,9 +47,9 @@ const QuartzMediaUI=(()=>{
  }
  async function show(m){return QuartzMedia.showFullscreen(m,context())}
  function recorder(input,send){
-  const ctx=context(),b=QuartzMedia.recordButton({...ctx,valid:()=>ctx.valid()&&!busy&&!input.value.trim()&&!document.getElementById('composer')?.hidden});
-  function sync(){const text=!!input.value.trim();send.hidden=!text;b.hidden=text}
-  input.addEventListener('input',sync);sync();return {b,sync};
+  const ctx=context(),controls=QuartzMedia.recordButton({...ctx,valid:()=>ctx.valid()&&!busy&&!input.value.trim()&&!document.getElementById('composer')?.hidden}),{b,flip}=controls;
+  function sync(){const text=!!input.value.trim();send.hidden=!text;b.hidden=text;controls.setHasText(text)}
+  input.addEventListener('input',sync);sync();return {b,flip,sync};
  }
  // Keyed reconciliation: untouched messages stay connected, so an incoming
  // message does not interrupt an active audio/video player in another bubble.

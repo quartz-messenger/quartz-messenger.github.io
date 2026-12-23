@@ -19,6 +19,13 @@ function selectField(items,value){
 function toggleSwitch(label,selected,change){
  const f=E('input');f.type='checkbox';f.checked=selected;f.addEventListener('change',()=>change(f.checked));return append(E('label','switch-row'),E('span','',label),f);
 }
+function isVerified(p){return p?.verified===true||p?.officialSupport===true}
+function trustedDisplayName(p,fallback){const text=String(p?.displayName||fallback||p?.nick||'');return p?.officialSupport===true?text.replace(/\s+✓\s*$/u,''):text}
+function verifiedName(el,text,p){
+ el.replaceChildren(document.createTextNode(text));
+ if(isVerified(p)){const badge=E('span','verified-mark','✓');badge.setAttribute('role','img');badge.setAttribute('aria-label','Подтверждённый профиль');badge.title='Подтверждённый профиль';el.append(badge)}
+ return el;
+}
 function profileAvatar(p){
  const a=avatar(p?.displayName||p?.nick||'?');
  if(p?.avatarBase64&&/^[A-Za-z0-9+/]+={0,2}$/.test(p.avatarBase64)&&p.avatarBase64.length<=132000){
@@ -49,7 +56,7 @@ function profileEditor(p){
  let nextAvatar=p.avatarBase64??null,changed=false;
  const preview=profileAvatar(p),file=E('input');file.type='file';file.accept='image/*';file.hidden=true;
  file.addEventListener('change',async()=>{try{if(file.files?.[0]){nextAvatar=await jpgImage(file.files[0],256,96*1024,true);changed=true;preview.replaceChildren(...profileAvatar({...p,avatarBase64:nextAvatar}).childNodes);}}catch(e){fail(e)}finally{file.value=''}});
- const card=append(E('div','card '+tintClass(p)),preview,E('strong','',p.displayName||p.nick),E('small','','@'+p.nick),f,color,file,button('Выбрать аватар',()=>file.click(),'pill'),button('Убрать аватар',()=>{nextAvatar=null;changed=true;preview.textContent=Array.from(f.value||p.nick)[0].toUpperCase()}),button('Сохранить',async()=>{const r=await api('profile/update',{displayName:f.value,profileColor:color.value||null,...(changed?{avatarBase64:nextAvatar}:{})});renderProfile(r);notify('Профиль обновлён')},'primary'));
+ const card=append(E('div','card '+tintClass(p)),preview,verifiedName(E('strong'),trustedDisplayName(p,p.nick),p),E('small','','@'+p.nick),f,color,file,button('Выбрать аватар',()=>file.click(),'pill'),button('Убрать аватар',()=>{nextAvatar=null;changed=true;preview.textContent=Array.from(f.value||p.nick)[0].toUpperCase()}),button('Сохранить',async()=>{const r=await api('profile/update',{displayName:f.value,profileColor:color.value||null,...(changed?{avatarBase64:nextAvatar}:{})});renderProfile(r);notify('Профиль обновлён')},'primary'));
  color.addEventListener('change',()=>{card.className='card '+tintClass({profileColor:color.value})});
  return card;
 }
@@ -59,14 +66,15 @@ async function peerProfile(t){
  if(t.type==='saved')return;
  const epoch=serial,p=await api('profile/get',{nick:t.nick});
  if(serial!==epoch)return;
- const shown=aliasFor(t.nick,p.displayName),a=field('Имя только у меня','text',aliases.get(t.nick)||'');
- dialog('Профиль',append(E('div','card '+tintClass(p)),profileAvatar(p),E('strong','',shown),E('small','','@'+p.nick),E('small','',lastSeenCaption(p.peerState)),a,button('Сохранить локальное имя',async()=>{if(a.value.trim())aliases.set(t.nick,a.value.trim().slice(0,48));else aliases.delete(t.nick);if(target?.nick===t.nick){target.title=aliasFor(t.nick,p.displayName);const h=root.querySelector('header .title');if(h)h.textContent=target.title}const stored=await localAliases.save();closeModal();notify(stored?'Имя изменено только у тебя':'Имя изменено до закрытия приложения')},'primary')));
+ const shown=aliasFor(t.nick,trustedDisplayName(p,p.nick)),a=field('Имя только у меня','text',aliases.get(t.nick)||'');
+ dialog('Профиль',append(E('div','card '+tintClass(p)),profileAvatar(p),verifiedName(E('strong'),shown,p),E('small','','@'+p.nick),E('small','',lastSeenCaption(p.peerState)),a,button('Сохранить локальное имя',async()=>{if(a.value.trim())aliases.set(t.nick,a.value.trim().slice(0,48));else aliases.delete(t.nick);if(target?.nick===t.nick){target.title=aliasFor(t.nick,trustedDisplayName(p,p.nick));const h=root.querySelector('header .title');if(h)verifiedName(h,target.title,p)}const stored=await localAliases.save();closeModal();notify(stored?'Имя изменено только у тебя':'Имя изменено до закрытия приложения')},'primary')));
+ if(t.type==='direct')mountSharedMaterials(t,modal);
 }
 function lastSeenCaption(p){if(!p)return '';if(p.online)return 'В сети';return p.lastSeen?'Был(а) '+new Intl.DateTimeFormat('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).format(p.lastSeen):'Нет данных о последнем визите'}
 async function decorateChat(t){
  if(t.type!=='direct')return;
  const epoch=serial;
- try{const p=await api('profile/get',{nick:t.nick});if(serial!==epoch||target?.nick!==t.nick)return;target.title=aliasFor(t.nick,p.displayName);const h=root.querySelector('header .title'),a=root.querySelector('header .avatar');if(h)h.textContent=target.title;if(a)a.replaceChildren(...profileAvatar(p).childNodes)}catch(e){if(e.name==='AbortError')return}
+ try{const p=await api('profile/get',{nick:t.nick});if(serial!==epoch||target?.nick!==t.nick)return;target.title=aliasFor(t.nick,trustedDisplayName(p,p.nick));const h=root.querySelector('header .title'),a=root.querySelector('header .avatar');if(h)verifiedName(h,target.title,p);if(a)a.replaceChildren(...profileAvatar(p).childNodes)}catch(e){if(e.name==='AbortError')return}
 }
 function startRoomView(){olderMessages=[];historyCursor=null;historyDone=false;lastHistory=null;wallVersion=null;wallRequest=false;wallImage=null;typingTime=0}
 function resetParity(){localAliases.clear();selectedPeers.clear();lastChatIndex=null;globalFilters={kind:'any'};globalSearchSerial++;startRoomView()}
