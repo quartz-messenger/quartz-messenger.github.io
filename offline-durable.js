@@ -1,5 +1,5 @@
-/* Password-encrypted durable outbox. The key, login password and bearer token
- * are never persisted. Storage is account + Pages-directory scoped; no private
+/* Password-encrypted durable outbox. The login password and plaintext bearer
+ * are never persisted; a revocable device session can retain the non-extractable queue key. Storage is account + Pages-directory scoped; no private
  * plaintext, including nickname, is written to IndexedDB. */
 (() => {
  'use strict';
@@ -100,16 +100,22 @@
   }
   async unlock(account,password){
    this.close();const generation=this.generation;
-   if(!nick.test(account)||typeof password!=='string'||!password)throw Error('Invalid account');
+   if(!nick.test(account)||!password)throw Error('Invalid account');
    const guard=()=>{if(generation!==this.generation)throw new DOMException('Session changed','AbortError')};
    let id,record;
    try {
     id=await this.recordId(account);guard();
     record=await this.adapter.get(id);guard();
-    const salt=record?bytes(record.salt):rand(16),iterations=record?.iterations??this.iterations;
+    const salt=record?bytes(record.salt):(typeof password==='string'?rand(16):bytes(password.salt)),iterations=record?.iterations??(typeof password==='string'?this.iterations:password.iterations);
     if(salt.byteLength!==16||!Number.isSafeInteger(iterations)||iterations<310000||iterations>2_000_000)throw Error('Invalid salt/KDF');
     if(record&&(record.version!==VERSION||!Number.isSafeInteger(record.revision)||record.revision<1||bytes(record.iv).byteLength!==12||bytes(record.ciphertext).byteLength>1024*1024))throw Error('Invalid encrypted queue');
-    const key=await this.derive(password,salt,iterations);guard();
+    let key;
+    if(typeof password==='string')key=await this.derive(password,salt,iterations);
+    else {
+     if(!password.key||password.key.extractable!==false||String(bytes(password.salt))!==String(salt)||password.iterations!==iterations)throw Error('Queue key unavailable');
+     key=password.key;
+    }
+    guard();
     let items=[];
     if(record){
      const plain=await cryptoApi().subtle.decrypt({name:'AES-GCM',iv:bytes(record.iv),additionalData:this.aad(account,record.revision)},key,bytes(record.ciphertext));

@@ -1,6 +1,8 @@
 'use strict';
 const root=document.getElementById('app'), modal=document.getElementById('modal'), toast=document.getElementById('toast');
 let accessToken=null,me=null,view='login',target=null,cache=null,reply=null,sessionEpoch=0,busy=false,refreshing=false,serial=0,toastTimer,mediaUrl=null,lastRead=0,searchKind='any',archive=false,retry=null;
+let deviceSessionId=null,restoringSession=false;
+const sessionSignal=typeof BroadcastChannel==='function'?new BroadcastChannel('quartz-session-v1'):null;
 const E=(name,cls,text)=>{const n=document.createElement(name);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n};
 const append=(p,...nodes)=>{p.append(...nodes.filter(Boolean));return p};
 const glyphs={
@@ -35,12 +37,15 @@ async function api(path,data={},extra={},raw=null,result='json',signal=undefined
  if(!r.ok){if(r.status===409){const e=await r.json().catch(()=>({}));if(e.error==='session_changed'){clearSession();renderAuth();throw Error('Аккаунт изменился в другой вкладке. Войди снова.')}}if(r.status===401&&me&&path!=='login'){clearSession();renderAuth()}throw Object.assign(Error(msgError(r.status)),{status:r.status})}
  return result==='response'?r:result==='blob'?r.blob():r.json()
 }
-function clearSession(){QuartzMedia.clear();closeOffline();resetParity();accessToken=null;sessionEpoch++;serial++;me=null;target=null;cache=null;reply=null;retry=null;lastRead=0;view='login';busy=false;closeModal();root.replaceChildren()}
+function clearSession({forget=true}={}){const id=deviceSessionId;deviceSessionId=null;let cleared=Promise.resolve(false);if(forget&&id){cleared=QuartzSession.forget(id).catch(()=>false);sessionSignal?.postMessage({type:'logout',id});}QuartzMedia.clear();closeOffline();resetParity();accessToken=null;sessionEpoch++;serial++;me=null;target=null;cache=null;reply=null;retry=null;lastRead=0;view='login';busy=false;closeModal();root.replaceChildren();return cleared}
 function header(title,sub='',back=null,extras=[]){const h=E('header');if(back)h.append(button('‹',back,'','Назад'));const identity=append(E('div','identity'),E('strong','title',title),sub?E('small','',sub):null);h.append(identity,...extras);return h}
 function avatar(name){return E('div','avatar',Array.from(name||'?')[0].toUpperCase())}
 function row(title,sub,fn,badge){const b=button('',fn,'row');append(b,avatar(title),append(E('div','identity'),E('strong','',title),E('small','',sub)),badge?E('span','badge',badge):null);return b}
 function dock(selected){const n=E('nav');for(const [id,label] of [['chats','Чаты'],['profile','Профиль'],['settings','Настройки']]){const b=button('',()=>home(id),id===selected?'selected':'',label);const mark=E('span','tab-icon');mark.append(...b.childNodes);append(b,mark,E('div','',label));n.append(b)}return n}
-function renderAuth(register=false){view='login';const nick=field('Никнейм');nick.autocomplete='username';nick.maxLength=25;nick.autocapitalize='none';nick.required=true;const password=field('Пароль','password');password.autocomplete=register?'new-password':'current-password';password.required=true;password.minLength=12;password.maxLength=128;const confirm=register?field('Повтори пароль','password'):null;if(confirm){confirm.required=true;confirm.minLength=12;confirm.autocomplete='new-password'}const form=E('form');const submit=E('button','primary',register?'Создать аккаунт':'Войти');submit.type='submit';append(form,nick,password,confirm,submit);form.addEventListener('submit',async e=>{e.preventDefault();submit.disabled=true;try{if(confirm&&confirm.value!==password.value)throw Error('Пароли не совпадают');const body={nick:nick.value.trim(),password:password.value};if(register)await api('register',body);const r=await api('login',body);password.value='';if(confirm)confirm.value='';if(!/^[a-f0-9]{64}$/.test(r.token??'')||!r.nick)throw Error('Некорректный ответ входа');sessionEpoch++;accessToken=r.token;me=r.nick;await Promise.all([QuartzMedia.unlock(me,body.password),localAliases.unlock(me,body.password),unlockOffline(me,body.password)]);body.password='';void quartzPushRestore(api,me).catch(()=>{});await home('chats')}catch(e){fail(e)}finally{submit.disabled=false}});const im=E('img');im.src='./icon-192.png';im.alt='';root.replaceChildren(append(E('section','auth'),im,E('h1','','QUARTZ'),E('small','','Один аккаунт на Android и iPhone'),form,button(register?'Уже есть аккаунт':'Создать аккаунт',()=>renderAuth(!register)),button('Восстановить доступ',recovery),E('small','','Для установки: Safari → Поделиться → На экран «Домой».')))}
+function renderAuth(register=false){view='login';const nick=field('Никнейм');nick.autocomplete='username';nick.maxLength=25;nick.autocapitalize='none';nick.required=true;const password=field('Пароль','password');password.autocomplete=register?'new-password':'current-password';password.required=true;password.minLength=12;password.maxLength=128;const confirm=register?field('Повтори пароль','password'):null;if(confirm){confirm.required=true;confirm.minLength=12;confirm.autocomplete='new-password'}const form=E('form');const submit=E('button','primary',register?'Создать аккаунт':'Войти');submit.type='submit';append(form,nick,password,confirm,submit);form.addEventListener('submit',async e=>{e.preventDefault();submit.disabled=true;try{if(confirm&&confirm.value!==password.value)throw Error('Пароли не совпадают');const body={nick:nick.value.trim(),password:password.value};if(register)await api('register',body);const r=await api('login',body);password.value='';if(confirm)confirm.value='';if(!/^[a-f0-9]{64}$/.test(r.token??'')||!r.nick)throw Error('Некорректный ответ входа');sessionEpoch++;accessToken=r.token;me=r.nick;const epoch=sessionEpoch;const [stickers,aliasesKey,outbox]=await Promise.all([QuartzMedia.unlock(me,body.password),localAliases.unlock(me,body.password),unlockOffline(me,body.password)]);body.password='';
+ if(epoch!==sessionEpoch)return;const id=crypto.randomUUID();deviceSessionId=id;
+ try{await QuartzSession.save({nick:me,token:accessToken,keys:{stickers,aliases:aliasesKey,outbox}},id,()=>epoch===sessionEpoch&&deviceSessionId===id);sessionSignal?.postMessage({type:'login',id})}catch{if(epoch===sessionEpoch)notify('На этом устройстве не удалось сохранить вход.')}
+ if(epoch!==sessionEpoch)return;void quartzPushRestore(api,me).catch(()=>{});await home('chats')}catch(e){fail(e)}finally{submit.disabled=false}});const im=E('img');im.src='./icon-192.png';im.alt='';root.replaceChildren(append(E('section','auth'),im,E('h1','','QUARTZ'),E('small','','Один аккаунт на Android и iPhone'),form,button(register?'Уже есть аккаунт':'Создать аккаунт',()=>renderAuth(!register)),button('Восстановить доступ',recovery),E('small','','Для установки: Safari → Поделиться → На экран «Домой».')))}
 function recovery(){const nick=field('Никнейм'),code=field('Код восстановления'),pass=field('Новый пароль','password');dialog('Восстановление',nick,code,pass,button('Восстановить',async()=>{await api('recovery/reset',{nick:nick.value.trim(),code:code.value.trim(),password:pass.value});closeModal();notify('Пароль изменён. Войди заново.')},'primary'))}
 async function home(page='chats'){QuartzMedia.cancelRecording();QuartzMedia.disposeInline();selectedPeers.clear();startRoomView();serial++;target=null;cache=null;reply=null;retry=null;lastRead=0;view=page;closeModal();if(page==='chats'){renderHome();await refresh()}else if(page==='profile'){const epoch=serial;const p=await api('profile/me');if(epoch===serial)renderProfile(p)}else renderSettings()}
 function renderHome(){const q=field('Поиск сообщений или @…');q.id='query';q.autocapitalize='none';q.addEventListener('keydown',e=>{if(e.key==='Enter')search(q.value).catch(fail)});const list=E('div','list');list.id='chat-list';const fab=button('+',createMenu,'primary fab','Новый чат');const h=header(archive?'Архив':'Чаты','@'+me,null,[E('span','pill connection','На связи')]);h.classList.add('home-header');const clear=button('×',async()=>{q.value='';searchKind='any';globalFilters={kind:'any'};await refresh()},'clear-search','Очистить поиск');const archiveBtn=button('',async()=>{archive=!archive;selectedPeers.clear();renderHome();await refresh()},archive?'selected-archive':'','Архив');root.replaceChildren(h,append(E('div','search'),q,clear,button('⌕',()=>search(q.value),'','Поиск'),archiveBtn),append(E('div','actions home-actions'),button('Избранное',()=>openChat({nick:me,type:'saved',title:'Избранное'}),'pill'),button('Фильтры',filters,'pill')),list,fab,dock('chats'));refreshSelection();renderOfflineQueue()}
@@ -77,13 +82,45 @@ async function roomRights(posting){await api('rooms/settings',{nick:target.nick,
 function renderProfile(p){root.replaceChildren(header('Профиль','@'+me),append(E('section','scroll'),profileEditor(p)),dock('profile'))}
 function renderSettings(){const color=selectField(quartzPalettes,document.documentElement.dataset.color||'coral'),mode=selectField([['auto','Как в системе'],['light','Светлая'],['dark','Тёмная']],document.documentElement.dataset.mode||'auto');
  color.addEventListener('change',()=>{storageWrite('color',color.value);applyAppearance()});mode.addEventListener('change',()=>{storageWrite('mode',mode.value);applyAppearance()});
- root.replaceChildren(header('Настройки','QUARTZ Web'),append(E('section','scroll'),append(E('div','card'),E('strong','','Оформление'),E('label','','Цвет'),color,E('label','','Тема'),mode),append(E('div','card'),E('strong','','Уведомления'),button('Уведомления',()=>quartzPushSettings(api,me,E,button,dialog,notify),'pill'),toggleSwitch('Звуки в открытом приложении',storageRead('sounds','on')!=='off',v=>{storageWrite('sounds',v?'on':'off');if(v)playQuartzSound('receive')})),append(E('div','card'),E('strong','','Установка на iPhone'),E('p','','Safari → Поделиться → На экран «Домой» → Открывать как веб-приложение.')),append(E('div','card'),E('strong','','Аккаунт'),button('Код восстановления',()=>{const p=field('Пароль','password');dialog('Создать новый код восстановления',p,button('Создать',async()=>{const x=await api('recovery/setup',{password:p.value});dialog('Сохрани код в безопасном месте',E('p','',x.code));},'primary'))}),button('Сменить пароль',()=>{const p=field('Текущий пароль','password'),n=field('Новый пароль','password');dialog('Смена пароля',p,n,button('Изменить',async()=>{if(quartzOutbox.pending().length){notify('Сначала отправь ожидающие сообщения или убери их из очереди');return}await api('account/password/change',{currentPassword:p.value,newPassword:n.value});await quartzPushOff(api,me).catch(()=>{});clearSession();renderAuth();notify('Пароль изменён')},'primary'))}),button('Выйти',async()=>{if(!await allowOfflineLogout())return;let interrupted=false;const bounded=async(path,data)=>{const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),3500);try{return await api(path,data,{},null,'json',controller.signal)}finally{clearTimeout(timer)}};try{await quartzPushOff(bounded,me).catch(()=>{});await bounded('logout',{})}catch{interrupted=true}finally{clearSession();renderAuth();if(interrupted)notify('Вышел на этом устройстве. Сервер недоступен.')}},'pill'))),dock('settings'))}
+ root.replaceChildren(header('Настройки','QUARTZ Web'),append(E('section','scroll'),append(E('div','card'),E('strong','','Оформление'),E('label','','Цвет'),color,E('label','','Тема'),mode),append(E('div','card'),E('strong','','Уведомления'),button('Уведомления',()=>quartzPushSettings(api,me,E,button,dialog,notify),'pill'),toggleSwitch('Звуки в открытом приложении',storageRead('sounds','on')!=='off',v=>{storageWrite('sounds',v?'on':'off');if(v)playQuartzSound('receive')})),append(E('div','card'),E('strong','','Установка на iPhone'),E('p','','Safari → Поделиться → На экран «Домой» → Открывать как веб-приложение.')),append(E('div','card'),E('strong','','Аккаунт'),button('Код восстановления',()=>{const p=field('Пароль','password');dialog('Создать новый код восстановления',p,button('Создать',async()=>{const x=await api('recovery/setup',{password:p.value});dialog('Сохрани код в безопасном месте',E('p','',x.code));},'primary'))}),button('Сменить пароль',()=>{const p=field('Текущий пароль','password'),n=field('Новый пароль','password');dialog('Смена пароля',p,n,button('Изменить',async()=>{if(quartzOutbox.pending().length){notify('Сначала отправь ожидающие сообщения или убери их из очереди');return}await api('account/password/change',{currentPassword:p.value,newPassword:n.value});await quartzPushOff(api,me).catch(()=>{});await clearSession();renderAuth();notify('Пароль изменён')},'primary'))}),button('Выйти',async()=>{if(!await allowOfflineLogout())return;let interrupted=false;const bounded=async(path,data)=>{const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),3500);try{return await api(path,data,{},null,'json',controller.signal)}finally{clearTimeout(timer)}};try{await quartzPushOff(bounded,me).catch(()=>{});await bounded('logout',{})}catch{interrupted=true}finally{await clearSession();renderAuth();if(interrupted)notify('Вышел на этом устройстве. Сервер недоступен.')}},'pill'))),dock('settings'))}
 
 applyAppearance();
-window.addEventListener('online',()=>refresh());document.addEventListener('visibilitychange',()=>refresh());
+window.addEventListener('online',()=>{if(view==='restore-wait')void restoreSession();else void refresh()});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&view==='restore-wait')void restoreSession();else void refresh()});
 setInterval(()=>refresh(),4500);
 if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(()=>{});
-renderAuth();if(!navigator.onLine)notify('Нет сети. Вход и переписка недоступны.');
+void restoreSession();
+sessionSignal?.addEventListener('message',e=>{const x=e.data;if(!deviceSessionId||!x)return;
+ if((x.type==='logout'&&x.id===deviceSessionId)||(x.type==='login'&&x.id!==deviceSessionId)){
+  void clearSession({forget:false});renderAuth();notify('Аккаунт изменился в другой вкладке.');
+ }
+});
+async function restoreSession(){
+ if(restoringSession)return;restoringSession=true;view='restoring';
+ root.replaceChildren(E('div','loading','Кварц · Восстанавливаем вход…'));
+ let saved;try{saved=await QuartzSession.load()}catch{}
+ if(!saved){restoringSession=false;renderAuth();if(navigator.onLine===false)notify('Нет сети. Вход недоступен.');return}
+ const start=++sessionEpoch;deviceSessionId=saved.id;me=saved.nick;accessToken=saved.token;
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
+ try{
+  const profile=await api('profile/me',{}, {},null,'json',controller.signal);
+  if(sessionEpoch!==start)return;
+  if(profile.nick!==saved.nick){await clearSession();renderAuth();return}
+  await Promise.all([QuartzMedia.unlock(me,saved.keys.stickers),localAliases.unlock(me,saved.keys.aliases),unlockOffline(me,saved.keys.outbox)]);
+  if(sessionEpoch!==start)return;
+  void quartzPushRestore(api,me).catch(()=>{});await home('chats');
+ }catch(e){
+  if(sessionEpoch!==start)return;
+  if(e?.status===401||e?.status===409){await clearSession();renderAuth();return}
+  // No network/5xx is not a revoked session. Keep it sealed and retry.
+  await clearSession({forget:false});view='restore-wait';
+  root.replaceChildren(append(E('section','auth'),E('h1','','QUARTZ'),E('p','','Не удалось подключиться к серверу. Вход сохранён.'),button('Повторить',restoreSession,'primary'),button('Выйти на этом устройстве',async()=>{
+   if(!window.confirm('Забыть сохранённый вход на этом устройстве?'))return;
+   view='logging-out';busy=true;deviceSessionId=saved.id;accessToken=saved.token;me=saved.nick;
+   const bounded=async(path,data)=>{const ctrl=new AbortController(),t=setTimeout(()=>ctrl.abort(),3500);try{return await api(path,data,{},null,'json',ctrl.signal)}finally{clearTimeout(t)}};
+   try{await quartzPushOff(bounded,me).catch(()=>{});await bounded('logout',{})}catch{}finally{await clearSession();renderAuth()}
+  })));
+ }finally{clearTimeout(timer);restoringSession=false}
+}
 async function community(t){
  if(!t.joined){notify('Сначала вступи в группу');return}
  const r=await api('rooms/topics/list',{nick:t.nick});
@@ -105,6 +142,6 @@ async function polls(t,topicId){
  dialog('Опросы',...nodes,button('К темам',()=>community(t)));
 }
 async function setBlock(t,blocked){await api('dialog/block',{nick:t.nick,blocked});closeModal();notify(blocked?'Собеседник заблокирован':'Блокировка снята');await refresh()}
-setInterval(()=>{if(me&&!busy&&document.visibilityState==='visible')api('presence/ping',{}).catch(()=>{})},30000);
+setInterval(()=>{if(me&&view!=='restoring'&&!busy&&document.visibilityState==='visible')api('presence/ping',{}).catch(()=>{})},30000);
 
 initOffline();

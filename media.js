@@ -86,10 +86,16 @@ globalThis.QuartzMedia=(()=>{
    const d=await db(),tx=d.transaction('accounts','readwrite'),done=txDone(tx),s=tx.objectStore('accounts');let meta=await req(s.get(owner));
    if(!meta){meta={owner,salt:crypto.getRandomValues(new Uint8Array(16))};s.put(meta)}
    await done;if(g!==generation)return;
-   secret=new TextEncoder().encode(password);
-   const base=await crypto.subtle.importKey('raw',secret,{name:'PBKDF2'},false,['deriveKey']);
-   const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:meta.salt,iterations:310000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
-   if(g===generation)aes=key;
+   let key;
+   if(typeof password==='string'){
+    secret=new TextEncoder().encode(password);
+    const base=await crypto.subtle.importKey('raw',secret,{name:'PBKDF2'},false,['deriveKey']);
+    key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:meta.salt,iterations:310000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+   }else{
+    if(!password?.key||password.key.extractable!==false||String(password.salt)!==String(meta.salt))throw Error('Sticker key unavailable');
+    key=password.key;
+   }
+   if(g===generation){aes=key;return {key,salt:meta.salt}}
   }catch{if(g===generation)aes=null}finally{secret?.fill(0)}
  }
  function clear(){generation++;account=null;aes=null;memory=[];cancelRecording();disposeInline();releaseDialog();}

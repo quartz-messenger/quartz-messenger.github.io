@@ -188,16 +188,22 @@ const localAliases=(()=>{
   try{
    const digest=b64(await crypto.subtle.digest('SHA-256',utf.encode('quartz-aliases-v1:'+owner)));
    const keyName='qrtx-quartz-aliases-v1:'+digest,stored=JSON.parse(localStorage.getItem(keyName)||'null');
-   const salt=stored?.salt?unb64(stored.salt):crypto.getRandomValues(new Uint8Array(16));
+   const salt=stored?.salt?unb64(stored.salt):(typeof password==='string'?crypto.getRandomValues(new Uint8Array(16)):password?.salt);
    if(salt.length!==16)throw Error('invalid salt');
-   raw=utf.encode(password);
-   const imported=await crypto.subtle.importKey('raw',raw,'PBKDF2',false,['deriveKey']);
-   const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:310000,hash:'SHA-256'},imported,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+   let key;
+   if(typeof password==='string'){
+    raw=utf.encode(password);
+    const imported=await crypto.subtle.importKey('raw',raw,'PBKDF2',false,['deriveKey']);
+    key=await crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:310000,hash:'SHA-256'},imported,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+   }else{
+    if(!password?.key||password.key.extractable!==false||String(password.salt)!==String(salt))throw Error('Alias key unavailable');
+    key=password.key;
+   }
    let values=[];
    if(stored?.cipher){const clear=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(stored.iv),additionalData:utf.encode(keyName)},key,unb64(stored.cipher));values=JSON.parse(new TextDecoder().decode(clear))}
    if(n!==epoch)return;
    for(const pair of Array.isArray(values)?values.slice(0,200):[]){if(Array.isArray(pair)&&/^[a-z0-9_]{3,24}$/.test(pair[0])&&typeof pair[1]==='string'&&pair[1].length<=48)aliases.set(pair[0],pair[1])}
-   state={keyName,key,salt};
+   state={keyName,key,salt};return {key,salt};
   }catch{if(n===epoch)state=null}finally{raw?.fill(0)}
  }
  function save(){
