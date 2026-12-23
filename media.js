@@ -98,7 +98,7 @@ globalThis.QuartzMedia=(()=>{
    if(g===generation){aes=key;return {key,salt:meta.salt}}
   }catch{if(g===generation)aes=null}finally{secret?.fill(0)}
  }
- function clear(){generation++;account=null;aes=null;memory=[];cancelRecording();disposeInline();releaseDialog();}
+ function clear(){generation++;account=null;aes=null;memory=[];cancelRecording();stopVoice();disposeInline();releaseDialog();}
  function aad(owner,id){return new TextEncoder().encode('quartz-sticker-v1:'+owner+':'+id)}
  async function records(owner,key){
   const d=await db(),tx=d.transaction('stickers','readonly'),done=txDone(tx),rows=await req(tx.objectStore('stickers').index('owner').getAll(owner));await done;
@@ -249,6 +249,28 @@ globalThis.QuartzMedia=(()=>{
  }
  if(typeof document!=='undefined')document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')cancelRecording()});
  const inlineUrls=new Map(),dialogUrls=new Set();let observer=null,fullDialog=null;
+ // One session-owned audio element lives outside the replaceable app DOM.
+ let voice=null,voiceToken=0;
+ function voiceKey(m){return JSON.stringify([me,target?.type,target?.nick,target?.createdAt??null,m.id])}
+ function voiceButtons(){for(const b of document.querySelectorAll('[data-q18-voice-key]')){const same=voice&&b.dataset.q18VoiceKey===voice.key;b.textContent=(same&&!voice.player.paused?'Ⅱ ':'▶ ')+b.dataset.duration;b.setAttribute('aria-label',same&&!voice.player.paused?'Поставить голосовое на паузу':'Воспроизвести голосовое')}}
+ function sessionHandler(action,handler){try{navigator.mediaSession?.setActionHandler(action,handler)}catch{}}
+ function stopVoice(){voiceToken++;const old=voice;voice=null;if(old){old.player.pause();old.player.removeAttribute('src');old.player.load();old.bar.remove();URL.revokeObjectURL(old.url)}document.body?.classList.remove('q18-voice-active');try{if(navigator.mediaSession){navigator.mediaSession.metadata=null;navigator.mediaSession.playbackState='none'}}catch{}for(const a of ['play','pause','seekbackward','seekforward','seekto','stop'])sessionHandler(a,null);voiceButtons()}
+ function stopVoiceForRoom(nick){if(voice?.scope?.type==='room'&&voice.scope.nick===nick)stopVoice()}
+ function voiceSession(v){const p=v.player;try{if(navigator.mediaSession&&typeof MediaMetadata==='function')navigator.mediaSession.metadata=new MediaMetadata({title:'Голосовое сообщение',artist:'QUARTZ',artwork:[{src:new URL('./icon-192.png',location.href).href,sizes:'192x192',type:'image/png'}]})}catch{}
+  sessionHandler('play',()=>{if(voice===v)p.play().catch(()=>{})});sessionHandler('pause',()=>{if(voice===v)p.pause()});sessionHandler('seekbackward',d=>{if(voice===v)p.currentTime=Math.max(0,p.currentTime-(d.seekOffset||10))});sessionHandler('seekforward',d=>{if(voice===v)p.currentTime=Math.min(p.duration||Infinity,p.currentTime+(d.seekOffset||10))});sessionHandler('seekto',d=>{if(voice===v&&Number.isFinite(d.seekTime))p.currentTime=d.seekTime});sessionHandler('stop',()=>{if(voice===v)stopVoice()})
+ }
+ async function startVoice(m,ctx,wrap,play){
+  const key=voiceKey(m),existing=voice;if(existing?.key===key){if(existing.player.paused)existing.player.play().catch(()=>{});else existing.player.pause();if(!wrap.querySelector('.quartz-waveform'))void addWaveform(wrap,existing.player,existing.blob,ctx);return}
+  const scope={type:target?.type,nick:target?.nick},owner=me,e=sessionEpoch;stopVoice();const token=++voiceToken;play.disabled=true;
+  try{const b=await ctx.get(m);if(token!==voiceToken||e!==sessionEpoch||owner!==me||!ctx.valid()||!wrap.isConnected)return;if(!['audio/mp4','audio/x-m4a','audio/m4a'].includes(b.type))throw Error('Формат не поддерживается');
+   const u=URL.createObjectURL(b),p=make('audio','q18-voice-player');p.src=u;p.controls=true;p.playsInline=true;p.preload='metadata';
+   const bar=make('aside','q18-voice-bar'),close=make('button','q18-voice-close','×');close.type='button';close.setAttribute('aria-label','Остановить голосовое');close.addEventListener('click',stopVoice);bar.append(p,close);document.body.append(bar);document.body.classList.add('q18-voice-active');
+   const v={key,scope,owner,epoch:e,url:u,player:p,bar,blob:b};voice=v;voiceSession(v);
+   for(const event of ['play','pause','ended'])p.addEventListener(event,()=>{if(voice!==v)return;voiceButtons();try{if(navigator.mediaSession)navigator.mediaSession.playbackState=p.paused?'paused':'playing'}catch{}if(event==='ended')stopVoice()});
+   p.addEventListener('error',()=>{if(voice===v){stopVoice();ctx.notify('Не удалось воспроизвести голосовое')}});
+   p.play().catch(()=>{if(voice===v)ctx.notify('Нажми ▶ в проигрывателе')});voiceButtons();void addWaveform(wrap,p,b,ctx)
+  }catch(err){if(token===voiceToken&&ctx.valid())ctx.error(err)}finally{play.disabled=false}
+ }
  function rememberInline(box,url){let urls=inlineUrls.get(box);if(!urls){urls=new Set();inlineUrls.set(box,urls)}urls.add(url)}
  function releaseInlineBox(box){for(const node of box.querySelectorAll('.quartz-picture'))observer?.unobserve(node);for(const node of box.querySelectorAll('audio,video'))node.pause?.();for(const url of inlineUrls.get(box)||[])URL.revokeObjectURL(url);inlineUrls.delete(box)}
  function dialogURL(blob){const url=URL.createObjectURL(blob);dialogUrls.add(url);return url}
@@ -303,7 +325,10 @@ globalThis.QuartzMedia=(()=>{
    const load=async()=>{try{const blob=await ctx.get(m);if(!button.isConnected||!ctx.valid()||!['video/mp4','video/webm'].includes(blob.type))return;const u=URL.createObjectURL(blob);rememberInline(box,u);const v=make('video');v.src=u;v.muted=true;v.playsInline=true;v.preload='metadata';v.setAttribute('aria-hidden','true');v.addEventListener('loadedmetadata',()=>{try{v.currentTime=Math.min(.1,v.duration/2)}catch{}},{once:true});button.replaceChildren(v,make('span','q17-video-play','▶'))}catch{}};
    if('IntersectionObserver'in globalThis){observer??=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){observer?.unobserve(e.target);e.target._quartzLoad?.()}},{rootMargin:'140px'});button._quartzLoad=load;observer.observe(button)}else setTimeout(load,0);return
   }
-  if(kind==='voice'||kind==='circle'){
+  if(kind==='voice'){
+   box.classList.add('quartz-voice-bubble');const wrap=make('div','quartz-media-inline'),play=make('button','quartz-inline-play','▶ '+durationLabel(a.durationMs));play.type='button';play.dataset.q18VoiceKey=voiceKey(m);play.dataset.duration=durationLabel(a.durationMs);play.setAttribute('aria-label','Воспроизвести голосовое');wrap.append(play);box.append(wrap);if(voice?.key===play.dataset.q18VoiceKey){play.textContent=(voice.player.paused?'▶ ':'Ⅱ ')+play.dataset.duration;requestAnimationFrame(()=>{if(voice?.key===play.dataset.q18VoiceKey&&wrap.isConnected)void addWaveform(wrap,voice.player,voice.blob,ctx)})}play.addEventListener('click',()=>startVoice(m,ctx,wrap,play));return
+  }
+  if(kind==='circle'){
    box.classList.add(kind==='circle'?'quartz-circle-bubble':'quartz-voice-bubble');
    const wrap=make('div','quartz-media-inline'),play=make('button','quartz-inline-play',kind==='voice'?'▶ '+durationLabel(a.durationMs):'▶ '+durationLabel(a.durationMs));
    play.type='button';play.setAttribute('aria-label',kind==='voice'?'Воспроизвести голосовое':'Воспроизвести видеокружок');
@@ -324,5 +349,5 @@ globalThis.QuartzMedia=(()=>{
   dialog.replaceChildren(bar,center);
   dialog.showModal();
  }
- return {unlock,clear,list,save,remove,cropSticker,recordButton,cancelRecording,isRecording:()=>!!record||finishing>0,disposeInline,releaseInlineBox,dialogURL,releaseDialog,inlineAsset,showFullscreen,normalizeMp4,durationLabel,recorderMime,waveformBars};
+ return {unlock,clear,list,save,remove,cropSticker,recordButton,cancelRecording,isRecording:()=>!!record||finishing>0,disposeInline,releaseInlineBox,dialogURL,releaseDialog,inlineAsset,showFullscreen,normalizeMp4,durationLabel,recorderMime,waveformBars,stopVoice,stopVoiceForRoom};
 })();
