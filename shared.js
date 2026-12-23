@@ -1,17 +1,17 @@
 'use strict';
 // Material views use exactly the same authentication and media cache as the
 // chat. Remote links are rendered as ordinary anchors, never fetched as previews.
-function mountSharedMaterials(t,container){
+function mountSharedMaterials(t,container,options={}){
  const epoch=serial,owner=me,scope={type:t.type,nick:t.nick},section=E('section','shared-materials'),out=E('div','shared-list'),tabs=E('div','shared-tabs');
  const footer=container.lastElementChild;container.insertBefore(section,footer);
  let kind='photo',cursor=null,generation=0,requesting=false,seen=new Set(),urls=[],observer=null;
- const valid=g=>serial===epoch&&me===owner&&section.isConnected&&modal.open&&g===generation;
+ const valid=g=>serial===epoch&&me===owner&&section.isConnected&&(options.embedded||modal.open)&&g===generation;
  const get=m=>api('media/get',{id:m.id,...(scope.type==='room'?{room:true}:scope.type==='saved'?{saved:true}:{})},{},null,'blob');
  function resetThumbs(){observer?.disconnect();observer=null;for(const url of urls)URL.revokeObjectURL(url);urls=[]}
  function open(m,g){
   let closed=false;
   return QuartzMedia.showFullscreen(m,{modal,notify,error:fail,get,valid:()=>valid(g),close:()=>{
-   closeModal();if(closed&&serial===epoch&&me===owner)openSharedMaterials(t);closed=true;
+   closeModal();if(closed&&serial===epoch&&me===owner){if(options.onReturn)options.onReturn();else if(!options.embedded)openSharedMaterials(t)}closed=true;
   }});
  }
  function attachment(m,g){
@@ -23,7 +23,7 @@ function mountSharedMaterials(t,container){
   if(photo){
    const thumb=E('span','shared-thumb','▧');control.append(thumb);
    const load=async()=>{try{const blob=await get(m);if(!valid(g)||!thumb.isConnected)return;if(!['image/jpeg','image/png','image/gif','image/webp'].includes(blob.type))return;
-    const url=QuartzMedia.dialogURL(blob);urls.push(url);const img=E('img');img.alt=name;img.loading='lazy';img.src=url;thumb.replaceChildren(img);
+    const url=URL.createObjectURL(blob);urls.push(url);const img=E('img');img.alt=name;img.loading='lazy';img.src=url;thumb.replaceChildren(img);
    }catch{/* Open button stays available for retry. */}};
    if('IntersectionObserver'in globalThis){observer??=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){observer?.unobserve(e.target);e.target._loadShared?.()}},{rootMargin:'60px'});thumb._loadShared=load;observer.observe(thumb)}
    else requestAnimationFrame(load);
@@ -67,8 +67,8 @@ function mountSharedMaterials(t,container){
  for(const [k,l] of [['photo','Фото и видео'],['links','Ссылки'],['file','Файлы'],['voice','Голосовые']]){
   const el=button(l,()=>choose(k),'pill');el.dataset.kind=k;tabs.append(el);
  }
- section.append(E('h3','','Общие материалы'),tabs,out);choose(kind);
- const removal=new MutationObserver(()=>{if(!section.isConnected||!modal.open){generation++;resetThumbs();removal.disconnect()}});
- removal.observe(container,{childList:true,attributes:true,attributeFilter:['open']});
+ section.append(E('h3','',options.label||'Общие материалы'),tabs,out);choose(kind);
+ const removal=new MutationObserver(()=>{if(!section.isConnected||(!options.embedded&&!modal.open)){generation++;resetThumbs();removal.disconnect()}});
+ removal.observe(root,{childList:true,subtree:true});removal.observe(modal,{childList:true,subtree:true,attributes:true,attributeFilter:['open']});
 }
 function openSharedMaterials(t){dialog('Общие материалы · '+(t.title||'@'+t.nick));mountSharedMaterials(t,modal)}
