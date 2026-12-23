@@ -74,7 +74,7 @@ function profileEditor(p){
  const color=selectField([['','По теме'],...quartzPalettes.filter(x=>profileColors.includes(x[0]))],p.profileColor||'');
  let nextAvatar=p.avatarBase64??null,changed=false,colorChanged=false;
  const preview=profileAvatar(p),file=E('input'),hero=profileHero(p,preview);file.type='file';file.accept='image/*';file.hidden=true;
- file.addEventListener('change',async()=>{try{if(file.files?.[0]){nextAvatar=await jpgImage(file.files[0],256,96*1024,true);changed=true;preview.replaceChildren(...profileAvatar({...p,avatarBase64:nextAvatar}).childNodes);}}catch(e){fail(e)}finally{file.value=''}});
+ file.addEventListener('change',async()=>{try{if(file.files?.[0]){await QuartzEditor17.photo(file.files[0],'avatar',async out=>{nextAvatar=await jpgImage(out,256,96*1024,true);changed=true;preview.replaceChildren(...profileAvatar({...p,avatarBase64:nextAvatar}).childNodes);closeModal()});}}catch(e){fail(e)}finally{file.value=''}});
  const card=append(E('div','card '+tintClass(p)),hero,verifiedName(E('strong'),trustedDisplayName(p,p.nick),p),E('small','','@'+p.nick),f,color,file,button('Выбрать аватар',()=>file.click(),'pill'),button('Убрать аватар',()=>{nextAvatar=null;changed=true;preview.textContent=Array.from(f.value||p.nick)[0].toUpperCase()}),button('Сохранить',async()=>{const r=await api('profile/update',{displayName:f.value,...(colorChanged?{profileColor:color.value||null}:{}),...(changed?{avatarBase64:nextAvatar}:{})});await QuartzCommerce.load(true).catch(()=>null);renderProfile(r);notify('Профиль обновлён')},'primary'));
  color.addEventListener('change',()=>{colorChanged=true;p.profileColor=color.value||null;p.commerceProfile={...p.commerceProfile,profileStyleColor:null};applyProfileStyle(card,p)});
  const decorate=(data)=>{if(!card.isConnected)return;p.commerceProfile=data;if(data?.profileStyleColor)colorChanged=false;applyProfileStyle(card,p)};
@@ -85,7 +85,7 @@ function profileEditor(p){
 }
 function aliasFor(n,fallback){return aliases.get(n)||fallback||n}
 async function peerProfile(t,lowerTab="gifts"){
- if(t.type==='room'){const p=t;dialog(p.title||p.nick,E('p','','@'+p.nick),E('p','',p.description||''),E('p','',(p.posting==='owner'?'Канал':'Группа')+' · @'+(p.owner||'')),button('Участники',async()=>{const r=await api('rooms/participants',{nick:t.nick});dialog('Участники',...r.participants.map(x=>row(x.displayName||x.nick,'@'+x.nick+' · '+(x.role==='owner'?'Владелец':'Участник'),()=>peerProfile({type:'direct',nick:x.nick}))))}));return}
+ if(t.type==='room')return QuartzUI17.roomProfile(t);
  if(t.type==='saved')return;
  const epoch=serial,p=await api('profile/get',{nick:t.nick});
  if(serial!==epoch)return;
@@ -93,8 +93,9 @@ async function peerProfile(t,lowerTab="gifts"){
  const card=append(E('div','card '+tintClass(p)),profileHero(p),verifiedName(E('strong'),shown,p),E('small','','@'+p.nick),E('small','',lastSeenCaption(p.peerState)),data?QuartzCommerce.profileStats(data):null,a,button('Сохранить локальное имя',async()=>{if(a.value.trim())aliases.set(t.nick,a.value.trim().slice(0,48));else aliases.delete(t.nick);if(target?.nick===t.nick){p.commerceProfile??=await QuartzCommerce.peer(t.nick).catch(()=>null);if(serial!==epoch||target?.nick!==t.nick)return;target.title=aliasFor(t.nick,trustedDisplayName(p,p.nick));const h=root.querySelector('header .title');if(h)verifiedName(h,target.title,p)}const stored=await localAliases.save();closeModal();notify(stored?'Имя изменено только у тебя':'Имя изменено до закрытия приложения')},'primary'));applyProfileStyle(card,p);dialog('Профиль',card);
  if(t.type==='direct'){modal.insertBefore(QuartzCommerce.showcasePanel(data,false,t),modal.lastElementChild);modal.insertBefore(QuartzCommerce.profileLower(data,false,t,lowerTab),modal.lastElementChild)}
 }
-function lastSeenCaption(p){if(!p)return '';if(p.online)return 'В сети';return p.lastSeen?'Был(а) '+new Intl.DateTimeFormat('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).format(p.lastSeen):'Нет данных о последнем визите'}
+function lastSeenCaption(p){return QuartzUI17.lastSeen(p)}
 async function decorateChat(t){
+ if(t.type==='room'){const epoch=serial;try{const r=await api('rooms/profile',{nick:t.nick});if(epoch!==serial||target?.nick!==t.nick)return;const a=root.querySelector('header .avatar');if(a)a.replaceChildren(...profileAvatar({...r.room,displayName:r.room.title}).childNodes);const h=root.querySelector('header .title');if(h)h.textContent=r.room.title;void refreshWallpaper(r.room.wallpaperVersion)}catch{}return}
  if(t.type!=='direct')return;
  const epoch=serial;
  try{const p=await api('profile/get',{nick:t.nick});if(serial!==epoch||target?.nick!==t.nick)return;p.commerceProfile??=await QuartzCommerce.peer(t.nick).catch(()=>null);if(serial!==epoch||target?.nick!==t.nick)return;target.title=aliasFor(t.nick,trustedDisplayName(p,p.nick));const h=root.querySelector('header .title'),a=root.querySelector('header .avatar');if(h)verifiedName(h,target.title,p);if(a){a.replaceChildren(...profileAvatar(p).childNodes);QuartzPremium16.applyFrame(a,p)}}catch(e){if(e.name==='AbortError')return}
@@ -105,17 +106,8 @@ function showWallpaper(base64){
  const el=document.getElementById('chat-wallpaper');if(!el)return;
  if(base64&&/^[A-Za-z0-9+/]+={0,2}$/.test(base64)&&base64.length<700000){el.src='data:image/jpeg;base64,'+base64;el.hidden=false}else{el.removeAttribute('src');el.hidden=true}
 }
-async function refreshWallpaper(version){
- if(target?.type!=='direct'||wallRequest||wallVersion===version)return;
- const t=target,epoch=serial;wallRequest=true;
- try{const r=await api('dialog/wallpaper/get',{nick:t.nick,quality:'hd'});if(serial===epoch){wallVersion=r.wallpaperVersion;wallImage=r.wallpaper?.imageBase64??null;showWallpaper(wallImage)}}catch(e){if(serial===epoch&&wallVersion===null)wallVersion=version;}finally{if(serial===epoch)wallRequest=false}
-}
-function wallpaperPicker(t){
- const file=E('input');file.type='file';file.accept='image/*';
- const hint=E('p','','Обои будут общими для этого личного чата.');
- const apply=async payload=>{const epoch=serial;const r=await api('dialog/wallpaper/set',{nick:t.nick,...payload});if(epoch!==serial)return;wallVersion=null;closeModal();await refreshWallpaper(r.wallpaperVersion);notify('Обои обновлены')};
- dialog('Обои чата',hint,file,button('Установить',async()=>{const f=file.files?.[0];if(!f)throw Error('Выбери изображение');await apply({quality:'hd',imageBase64:await jpgImage(f,1440,480*1024),legacyImageBase64:await jpgImage(f,512,24*1024)})},'primary'),button('Убрать обои',()=>apply({imageBase64:null})));
-}
+async function refreshWallpaper(version){return QuartzUI17.wallpaperRefresh(target,version)}
+function wallpaperPicker(t){return QuartzUI17.wallpaper(t)}
 const tlds=new Set('com org net ru xn--p1ai io me dev app online site info co uk edu gov mil int biz ai xyz tech cloud su de fr it es fi ca us au nl ch jp cn in tv cc ly store shop pro museum academy media social travel world news network today blog name mobi tel jobs cat eu be se no dk pl cz sk at nz br za tr gr pt ie by kz ua maps'.split(' '));
 function quartzUrl(raw){
  let s=raw.replace(/^[\("'`\[<{«‹“‘]+/u,'').replace(/[`"'»›”’>.,;!?:]+$/u,'');

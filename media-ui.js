@@ -9,19 +9,7 @@ const QuartzMediaUI=(()=>{
    get:m=>{if(view!=='chat'||serial!==stamp||me!==user||!t)throw new DOMException('Obsolete request','AbortError');return api('media/get',{id:m.id,...(t.type==='room'?{room:true}:t.type==='saved'?{saved:true}:{})},{},null,'blob')},
    activity:kind=>{if(view==='chat'&&stamp===serial&&me===user&&t?.type==='direct')api('dialog/activity',{nick:t.nick,activity:kind}).catch(()=>{})},show:showMedia,upload:(file,options)=>upload(file,options)};
  }
- async function crop(blob,ctx=context()){
-  if(!ctx.valid())return;
-  const zoom=E('input'),x=E('input'),y=E('input');
-  for(const [el,min,max,value,aria] of [[zoom,'1','3','1','Масштаб'],[x,'-1','1','0','Смещение по горизонтали'],[y,'-1','1','0','Смещение по вертикали']]){
-   el.type='range';el.min=min;el.max=max;el.step='0.05';el.value=value;el.setAttribute('aria-label',aria);
-  }
-  const preview=E('img','quartz-sticker-crop');preview.alt='Предпросмотр квадратного стикера';let previewBlob=null,previewURL=null,stamp=0,timer=null;
-  const update=async()=>{const token=++stamp;try{const p=await QuartzMedia.cropSticker(blob,Number(zoom.value),Number(x.value),Number(y.value));if(token!==stamp||!ctx.valid()||!preview.isConnected)return;if(previewURL)URL.revokeObjectURL(previewURL);previewBlob=p;previewURL=QuartzMedia.dialogURL(p);preview.src=previewURL;saveButton.disabled=false}catch(e){ctx.error(e)}};
-  for(const el of [zoom,x,y])el.addEventListener('input',()=>{stamp++;saveButton.disabled=true;clearTimeout(timer);timer=setTimeout(update,100)});
-  const saveButton=button('В коллекцию',async()=>{if(!ctx.valid()||!previewBlob)throw Error('Дождись предпросмотра');const saved=await QuartzMedia.save(previewBlob);if(ctx.valid()){closeModal();notify(saved?'Стикер добавлен':'Стикер добавлен до выхода из аккаунта');await stickers()}},'primary');
-  saveButton.disabled=true;dialog('Создать стикер',preview,append(E('label','quartz-crop-label','Масштаб'),zoom),append(E('label','quartz-crop-label','По горизонтали'),x),append(E('label','quartz-crop-label','По вертикали'),y),saveButton);
-  await update();
- }
+ async function crop(blob,ctx=context()){if(!ctx.valid())return;await QuartzEditor17.photo(blob,'sticker',async out=>{if(!ctx.valid())return;const b=await QuartzMedia.cropSticker(out,1,0,0);const saved=await QuartzMedia.save(b);if(ctx.valid()){closeModal();notify(saved?'Стикер добавлен':'Стикер добавлен до выхода из аккаунта');await stickers()}},stickers)}
  async function stickers(){
   const ctx=context();if(!ctx.valid())return;
   const rows=await QuartzMedia.list();if(!ctx.valid())return;
@@ -45,7 +33,7 @@ const QuartzMediaUI=(()=>{
   const ctx=context();if(!ctx.valid()||m.attachment?.evicted||!['photo','sticker'].includes(m.attachment?.kind))return;
   const blob=await ctx.get(m);if(ctx.valid())await crop(blob,ctx);
  }
- async function show(m){return QuartzMedia.showFullscreen(m,context())}
+ async function show(m){if(['photo','video'].includes(m.attachment?.kind)&&!m.attachment.evicted)return QuartzUI17.mediaGallery(m,target,cache?.items||[]);return QuartzMedia.showFullscreen(m,context())}
  function recorder(input,send){
   const ctx=context(),controls=QuartzMedia.recordButton({...ctx,valid:()=>ctx.valid()&&!busy&&!input.value.trim()&&!document.getElementById('composer')?.hidden}),{b,flip}=controls;
   function sync(){const text=!!input.value.trim();send.hidden=!text;b.hidden=text;controls.setHasText(text)}
