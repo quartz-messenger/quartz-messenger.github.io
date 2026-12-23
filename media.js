@@ -138,38 +138,114 @@ globalThis.QuartzMedia=(()=>{
   const choices=kind==='voice'?['audio/mp4;codecs=mp4a.40.2','audio/mp4']:['video/mp4;codecs=avc1.42001e,mp4a.40.2','video/mp4'];
   return choices.find(x=>MediaRecorder.isTypeSupported(x))||null;
  }
+ let preferredFacing='user',finishing=0;
+ const videoConstraints=facing=>({facingMode:{exact:facing},width:{ideal:480},height:{ideal:480},frameRate:{ideal:24,max:30}});
+ const preferredConstraints=facing=>({...videoConstraints(facing),facingMode:{ideal:facing}});
  function stopTracks(s){s?.getTracks().forEach(t=>t.stop())}
- function cancelRecording(){if(record){const r=record;record=null;r.discard=true;clearTimeout(r.limit);clearInterval(r.timer);clearInterval(r.activityTimer);r.overlay?.remove();if(r.rec?.state==='recording')try{r.rec.stop()}catch{}stopTracks(r.stream)}}
+ function stopRecordingTracks(r){cancelAnimationFrame(r.drawFrame||0);r.preview?.pause?.();if(r.preview)r.preview.srcObject=null;for(const stream of new Set([r.stream,r.cameraStream,r.stableStream,r.canvasStream]))stopTracks(stream)}
+ function releaseRecording(r){clearTimeout(r.limit);clearInterval(r.timer);clearInterval(r.activityTimer);r.overlay?.remove();stopRecordingTracks(r)}
+ function cancelRecording(){if(record){const r=record;record=null;r.discard=true;r.held=false;releaseRecording(r);if(r.rec?.state==='recording')try{r.rec.stop()}catch{}}}
+ function stableCircle(r){
+  // MediaRecorder must see the same tracks from start to finish. Replacing
+  // a stream's video track mid-recording is not portable. A square canvas
+  // track remains stable while the camera-only input changes.
+  const canvas=make('canvas');canvas.width=canvas.height=480;
+  const c=canvas.getContext('2d',{alpha:false});
+  if(!c||typeof canvas.captureStream!=='function'||typeof MediaStream!=='function')return null;
+  c.fillStyle='#000';c.fillRect(0,0,480,480);
+  let stream;
+  try{
+   stream=canvas.captureStream(24);if(!stream.getVideoTracks().length)throw Error('No canvas track');
+   const stable=new MediaStream([...r.stream.getAudioTracks(),...stream.getVideoTracks()]);
+   r.canvasStream=stream;r.stableStream=stable;
+   const draw=()=>{
+    if(record!==r||!r.held&&!r.locked||r.discard)return;
+    const v=r.preview;
+    if(v?.readyState>=2&&v.videoWidth&&v.videoHeight){
+     const side=Math.min(v.videoWidth,v.videoHeight);
+     try{c.drawImage(v,(v.videoWidth-side)/2,(v.videoHeight-side)/2,side,side,0,0,480,480)}catch{}
+    }
+    r.drawFrame=requestAnimationFrame(draw);
+   };
+   draw();return stable;
+  }catch{stopTracks(stream);r.canvasStream=null;r.stableStream=null;return null}
+ }
+ async function switchCamera(r){
+  if(record!==r||r.kind!=='circle'||!r.held||r.switching||!r.stableStream||r.rec?.state!=='recording')return;
+  r.switching=true;r.flip.disabled=true;
+  const prior=r.cameraStream||r.stream,old=prior.getVideoTracks()[0],oldFacing=r.facing,next=oldFacing==='user'?'environment':'user';
+  // iOS commonly allows only one physical capture camera at a time. Stop
+  // video only, retain microphone and frozen last canvas frame while opening.
+  const priorId=old?.getSettings?.().deviceId;old?.stop();
+  let incoming;
+  try{
+   incoming=await navigator.mediaDevices.getUserMedia({audio:false,video:videoConstraints(next)});
+   if(record!==r||!r.held||r.discard){stopTracks(incoming);return}
+   const track=incoming.getVideoTracks()[0],got=track?.getSettings?.().facingMode,deviceId=track?.getSettings?.().deviceId;
+   if(!track||got&&got!==next||priorId&&deviceId&&priorId===deviceId){stopTracks(incoming);incoming=null;throw Error('Camera unchanged')}
+   r.cameraStream=incoming;r.facing=next;preferredFacing=next;
+   r.preview.srcObject=incoming;r.preview.classList.toggle('rear',next==='environment');r.preview.play().catch(()=>{});
+   r.ctx.notify(next==='user'?'Фронтальная камера':'Задняя камера');
+  }catch{
+   stopTracks(incoming);
+   if(record!==r||!r.held||r.discard)return;
+   try{
+    // Do not lose the recorded segment if the other lens is unavailable.
+    const restored=await navigator.mediaDevices.getUserMedia({audio:false,video:priorId?{...preferredConstraints(oldFacing),deviceId:{exact:priorId}}:preferredConstraints(oldFacing)});
+    if(record!==r||!r.held||r.discard){stopTracks(restored);return}
+    r.cameraStream=restored;r.preview.srcObject=restored;r.preview.play().catch(()=>{});r.ctx.notify('Другая камера недоступна. Запись продолжается.');
+   }catch{if(record===r){r.ctx.notify('Камера недоступна. Нажми «Отправить» или «Отмена».');r.locked=true}}
+  }finally{if(record===r){r.switching=false;r.flip.disabled=false;const audio=r.stream.getAudioTracks()[0];if(audio?.readyState==='ended'){r.ctx.notify('Микрофон отключился при смене камеры');finishRecording(false,r)}}}
+ }
  async function startRecording(kind,ctx){
   if(record)return;const mime=recorderMime(kind);if(!mime){ctx.notify('Браузер не поддерживает совместимую запись MP4. На iPhone открой Safari.');return}
-  const r={kind,ctx,held:true,discard:false,chunks:[],bytes:0};record=r;
+  const r={kind,ctx,held:true,locked:false,discard:false,chunks:[],bytes:0,facing:preferredFacing};record=r;
   try{
-   r.stream=await navigator.mediaDevices.getUserMedia(kind==='voice'?{audio:{echoCancellation:true,noiseSuppression:true},video:false}:{audio:true,video:{facingMode:'user',width:{ideal:480},height:{ideal:480},frameRate:{ideal:24,max:30}}});
+   r.stream=await navigator.mediaDevices.getUserMedia(kind==='voice'?{audio:{echoCancellation:true,noiseSuppression:true},video:false}:{audio:true,video:preferredConstraints(r.facing)});
    if(record!==r||!r.held||!ctx.valid()){stopTracks(r.stream);if(record===r)record=null;return}
    const overlay=make('div','quartz-record-overlay'),line=make('div','quartz-record-line','● 0:00 · отпусти, чтобы отправить');r.overlay=overlay;
-   if(kind==='circle'){const video=make('video','quartz-record-preview');video.srcObject=r.stream;video.muted=true;video.autoplay=true;video.playsInline=true;overlay.append(video);video.play().catch(()=>{})}
-   overlay.append(line);document.body.append(overlay);
-   r.rec=new MediaRecorder(r.stream,{mimeType:mime,audioBitsPerSecond:64000,...(kind==='circle'?{videoBitsPerSecond:950000}:{})});
+   const controls=make('div','quartz-record-controls');
+   const action=(text,handler)=>{const b=make('button','pill',text);b.type='button';b.addEventListener('click',handler);controls.append(b);return b};
+   let recorderStream=r.stream;
+   if(kind==='circle'){
+    const preview=make('video','quartz-record-preview');r.preview=preview;r.cameraStream=r.stream;
+    r.facing=r.stream.getVideoTracks()[0]?.getSettings?.().facingMode||r.facing;
+    preview.srcObject=r.stream;preview.muted=true;preview.autoplay=true;preview.playsInline=true;preview.classList.toggle('rear',r.facing==='environment');overlay.append(preview);
+    r.flip=action('↻ Камера',()=>void switchCamera(r));r.flip.setAttribute('aria-label','Переключить камеру во время записи');
+   }
+   overlay.append(line,controls);document.body.append(overlay);r.preview?.play().catch(()=>{});
+   if(kind==='circle')recorderStream=stableCircle(r)||r.stream;
+   const options={mimeType:mime,audioBitsPerSecond:64000,...(kind==='circle'?{videoBitsPerSecond:950000}:{})};
+   try{r.rec=new MediaRecorder(recorderStream,options)}catch(e){
+    if(recorderStream===r.stream)throw e;
+    cancelAnimationFrame(r.drawFrame||0);stopTracks(r.canvasStream);r.canvasStream=null;r.stableStream=null;
+    r.rec=new MediaRecorder(r.stream,options);
+   }
+   if(kind==='circle'&&!r.stableStream){r.flip.disabled=true;r.flip.title='Браузер не поддерживает смену камеры во время записи';r.flip.textContent='Камеру можно выбрать до записи'}
+   r.send=action('Отправить',()=>finishRecording(true,r));action('Отмена',()=>finishRecording(false,r));
    r.rec.ondataavailable=e=>{if(e.data.size){r.chunks.push(e.data);r.bytes+=e.data.size;if(r.bytes>MAX&&r.rec.state==='recording')finishRecording(false,r)}};
-   r.rec.onerror=()=>{ctx.notify('Ошибка записи');finishRecording(false,r)};
+   r.rec.onerror=()=>{ctx.notify('Ошибка записи. Если камера не переключается, выбери её до записи.');finishRecording(false,r)};
    r.rec.onstop=async()=>{
-    clearTimeout(r.limit);clearInterval(r.timer);clearInterval(r.activityTimer);r.overlay?.remove();stopTracks(r.stream);ctx.activity?.(null);if(record===r)record=null;
+    finishing++;releaseRecording(r);ctx.activity?.(null);if(record===r)record=null;
     try{if(r.discard||!ctx.valid()||performance.now()-r.started<420)return;const blob=new Blob(r.chunks);if(blob.size>MAX||!blob.size)throw Error('Запись должна быть до 15 МБ');const normalized=normalizeMp4(await blob.arrayBuffer(),kind);if(!ctx.valid())return;const file=new File([normalized.bytes],kind==='voice'?'Голосовое.m4a':'Видеокружок.mp4',{type:kind==='voice'?'audio/mp4':'video/mp4'});await ctx.upload(file,{kind,durationMs:normalized.durationMs,clientId:crypto.randomUUID()})}
-    catch(e){ctx.error(e)}
+    catch(e){ctx.error(e)}finally{finishing--}
    };
-   r.started=performance.now();r.rec.start(500);ctx.activity?.(kind);r.activityTimer=setInterval(()=>ctx.activity?.(kind),4500);r.limit=setTimeout(()=>finishRecording(true,r),58000);r.timer=setInterval(()=>{line.textContent='● '+durationLabel(performance.now()-r.started)+' · отпусти, чтобы отправить'},250);
-  }catch(e){if(record===r)record=null;clearTimeout(r.limit);clearInterval(r.timer);clearInterval(r.activityTimer);r.overlay?.remove();stopTracks(r.stream);if(r.held)ctx.notify(e.name==='NotAllowedError'?'Разреши микрофон и камеру в настройках Safari':'Не удалось начать запись')}
+   r.started=performance.now();r.rec.start(500);ctx.activity?.(kind);r.activityTimer=setInterval(()=>ctx.activity?.(kind),4500);r.limit=setTimeout(()=>finishRecording(true,r),58000);r.timer=setInterval(()=>{line.textContent='● '+durationLabel(performance.now()-r.started)+(r.locked?' · запись закреплена':' · отпусти для отправки, свайп ↑ — закрепить')},250);
+  }catch(e){if(record===r)record=null;releaseRecording(r);if(r.held)ctx.notify(e.name==='NotAllowedError'?'Разреши микрофон и камеру в настройках Safari':'Не удалось начать запись')}
  }
- function finishRecording(send,r=record){if(!r||record!==r)return;r.held=false;r.discard=!send;clearTimeout(r.limit);clearInterval(r.timer);clearInterval(r.activityTimer);if(!r.rec){record=null;stopTracks(r.stream);return}if(r.rec.state==='recording')r.rec.stop()}
+ function finishRecording(send,r=record){if(!r||record!==r)return;r.held=false;r.locked=false;r.discard=!send;clearTimeout(r.limit);clearInterval(r.timer);clearInterval(r.activityTimer);if(!r.rec){record=null;stopRecordingTracks(r);return}if(r.rec.state==='recording')r.rec.stop()}
  function recordButton(ctx){
-  const b=make('button','primary send quartz-record-button');b.type='button';let hold=null,pressed=false,didHold=false;
-  function label(){b.replaceChildren(icon(mode));b.setAttribute('aria-label',mode==='voice'?'Голосовое сообщение. Нажми для переключения, удерживай для записи':'Видеокружок. Нажми для переключения, удерживай для записи');b.title=mode==='voice'?'Голосовое · удерживай':'Видеокружок · удерживай'}
+  const b=make('button','primary send quartz-record-button'),flip=make('button','attach quartz-camera-choice','↻');b.type=flip.type='button';let hold=null,pressed=false,didHold=false,startY=0;
+  let inputHasText=false;
+  const label=()=>{b.replaceChildren(icon(mode));b.setAttribute('aria-label',mode==='voice'?'Голосовое сообщение. Нажми для переключения, удерживай для записи':'Видеокружок. Нажми для переключения, удерживай для записи');b.title=mode==='voice'?'Голосовое · удерживай':'Видеокружок · удерживай';flip.hidden=mode!=='circle'||inputHasText;flip.setAttribute('aria-label',preferredFacing==='user'?'Фронтальная камера, изменить на заднюю':'Задняя камера, изменить на фронтальную')};
   label();
-  b.addEventListener('pointerdown',e=>{if(e.button!==0||pressed)return;e.preventDefault();pressed=true;didHold=false;b.setPointerCapture?.(e.pointerId);hold=setTimeout(()=>{if(!pressed)return;didHold=true;if(ctx.valid())startRecording(mode,ctx)},320)});
-  function release(send){if(!pressed)return;pressed=false;clearTimeout(hold);if(didHold){if(record?.ctx===ctx)finishRecording(send);return}if(send){mode=mode==='voice'?'circle':'voice';label();ctx.notify(mode==='voice'?'Голосовое: удерживай кнопку':'Видеокружок: удерживай кнопку')}}
+  flip.addEventListener('click',()=>{if(record)return;preferredFacing=preferredFacing==='user'?'environment':'user';label();ctx.notify(preferredFacing==='user'?'Фронтальная камера выбрана':'Задняя камера выбрана')});
+  b.addEventListener('pointerdown',e=>{if(e.button!==0||pressed||record)return;e.preventDefault();pressed=true;didHold=false;startY=e.clientY;b.setPointerCapture?.(e.pointerId);hold=setTimeout(()=>{if(!pressed)return;didHold=true;if(ctx.valid())startRecording(mode,ctx)},320)});
+  b.addEventListener('pointermove',e=>{if(pressed&&didHold&&record?.ctx===ctx&&record.rec?.state==='recording'&&startY-e.clientY>50)record.locked=true;});
+  function release(send){if(!pressed)return;pressed=false;clearTimeout(hold);if(didHold){if(record?.ctx===ctx&&(!record.locked||!send))finishRecording(send);return}if(send){mode=mode==='voice'?'circle':'voice';label();ctx.notify(mode==='voice'?'Голосовое: удерживай кнопку':'Видеокружок: удерживай кнопку')}}
   b.addEventListener('pointerup',()=>release(true));b.addEventListener('pointercancel',()=>release(false));b.addEventListener('lostpointercapture',()=>release(false));b.addEventListener('contextmenu',e=>e.preventDefault());
   b.addEventListener('click',e=>{if(e.detail!==0)return;if(record?.ctx===ctx)finishRecording(true);else startRecording(mode,ctx)});
-  return b;
+  return {b,flip,setHasText:has=>{inputHasText=has;label()}};
  }
  if(typeof document!=='undefined')document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')cancelRecording()});
  const inlineUrls=new Map(),dialogUrls=new Set();let observer=null,fullDialog=null;
@@ -243,5 +319,5 @@ globalThis.QuartzMedia=(()=>{
   dialog.replaceChildren(bar,center);
   dialog.showModal();
  }
- return {unlock,clear,list,save,remove,cropSticker,recordButton,cancelRecording,disposeInline,releaseInlineBox,dialogURL,releaseDialog,inlineAsset,showFullscreen,normalizeMp4,durationLabel,recorderMime,waveformBars};
+ return {unlock,clear,list,save,remove,cropSticker,recordButton,cancelRecording,isRecording:()=>!!record||finishing>0,disposeInline,releaseInlineBox,dialogURL,releaseDialog,inlineAsset,showFullscreen,normalizeMp4,durationLabel,recorderMime,waveformBars};
 })();
