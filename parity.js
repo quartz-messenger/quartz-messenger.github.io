@@ -24,7 +24,7 @@ function trustedDisplayName(p,fallback){const text=String(p?.displayName||fallba
 function verifiedName(el,text,p){
  el.replaceChildren(document.createTextNode(text));
  if(isVerified(p)){const badge=E('span','verified-mark','✓');badge.setAttribute('role','img');badge.setAttribute('aria-label','Подтверждённый профиль');badge.title='Подтверждённый профиль';el.append(badge)}
- const premium=QuartzCommerce.badge(p);if(premium)el.append(premium);
+ const premium=QuartzCommerce.badge(p);if(premium)el.append(premium);const ultra=QuartzCommerce.ultraBadge(p);if(ultra)el.append(ultra);
  return el;
 }
 function profileAvatar(p){
@@ -51,15 +51,37 @@ async function jpgImage(file,maxSide,maxBytes,square=false){
  }finally{URL.revokeObjectURL(url)}
 }
 function tintClass(p){return 'profile-card'+(profileColors.includes(p?.profileColor)?' profile-'+p.profileColor:'')}
+function profileHero(p,avatarNode=profileAvatar(p)){return append(E('div','q-profile-hero'),E('div','q-profile-pattern'),avatarNode)}
+function applyProfileStyle(card,p){
+ clearTimeout(card._qStyleExpiry);card.className='card '+tintClass(p);
+ const hero=card.querySelector('.q-profile-hero'),pattern=hero?.querySelector('.q-profile-pattern'),d=p.commerceProfile;
+ card.style.removeProperty('--q-profile-color');card.style.removeProperty('--q-profile-oncolor');
+ if(pattern)pattern.replaceChildren();hero?.classList.remove('q-pattern-on');
+ if(!QuartzCommerce.premiumActive(d))return;
+ const c=d.profileStyleColor;
+ if(typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c)){
+  const [r,g,b]=c.slice(1).match(/../g).map(x=>parseInt(x,16));card.classList.add('q-profile-custom');card.style.setProperty('--q-profile-color',c);card.style.setProperty('--q-profile-oncolor',r*.299+g*.587+b*.114>155?'#151218':'#fff');
+ }
+ if(pattern&&QuartzCommerce.singleEmoji(d.profilePattern)){
+  pattern.setAttribute('aria-hidden','true');for(let i=0;i<12;i++)pattern.append(E('span','',d.profilePattern));hero.classList.add('q-pattern-on');
+ }else hero?.classList.remove('q-pattern-on');
+ if(d.premiumUntil&&!d.premiumLifetime){const delay=Number(d.premiumUntil)-Date.now();if(delay>0&&delay<2147483000){
+   clearTimeout(card._qStyleExpiry);card._qStyleExpiry=setTimeout(()=>{if(card.isConnected)applyProfileStyle(card,{...p,commerceProfile:{...d,premium:false}})},delay+100)
+ }}
+}
 function profileEditor(p){
  const f=field('Имя','text',p.displayName||'');f.maxLength=48;
  const color=selectField([['','По теме'],...quartzPalettes.filter(x=>profileColors.includes(x[0]))],p.profileColor||'');
- let nextAvatar=p.avatarBase64??null,changed=false;
- const preview=profileAvatar(p),file=E('input');file.type='file';file.accept='image/*';file.hidden=true;
+ let nextAvatar=p.avatarBase64??null,changed=false,colorChanged=false;
+ const preview=profileAvatar(p),file=E('input'),hero=profileHero(p,preview);file.type='file';file.accept='image/*';file.hidden=true;
  file.addEventListener('change',async()=>{try{if(file.files?.[0]){nextAvatar=await jpgImage(file.files[0],256,96*1024,true);changed=true;preview.replaceChildren(...profileAvatar({...p,avatarBase64:nextAvatar}).childNodes);}}catch(e){fail(e)}finally{file.value=''}});
- const card=append(E('div','card '+tintClass(p)),preview,verifiedName(E('strong'),trustedDisplayName(p,p.nick),p),E('small','','@'+p.nick),f,color,file,button('Выбрать аватар',()=>file.click(),'pill'),button('Убрать аватар',()=>{nextAvatar=null;changed=true;preview.textContent=Array.from(f.value||p.nick)[0].toUpperCase()}),button('Сохранить',async()=>{const r=await api('profile/update',{displayName:f.value,profileColor:color.value||null,...(changed?{avatarBase64:nextAvatar}:{})});renderProfile(r);notify('Профиль обновлён')},'primary'));
- color.addEventListener('change',()=>{card.className='card '+tintClass({profileColor:color.value})});
- return card;
+ const card=append(E('div','card '+tintClass(p)),hero,verifiedName(E('strong'),trustedDisplayName(p,p.nick),p),E('small','','@'+p.nick),f,color,file,button('Выбрать аватар',()=>file.click(),'pill'),button('Убрать аватар',()=>{nextAvatar=null;changed=true;preview.textContent=Array.from(f.value||p.nick)[0].toUpperCase()}),button('Сохранить',async()=>{const r=await api('profile/update',{displayName:f.value,...(colorChanged?{profileColor:color.value||null}:{}),...(changed?{avatarBase64:nextAvatar}:{})});await QuartzCommerce.load(true).catch(()=>null);renderProfile(r);notify('Профиль обновлён')},'primary'));
+ color.addEventListener('change',()=>{colorChanged=true;p.profileColor=color.value||null;p.commerceProfile={...p.commerceProfile,profileStyleColor:null};applyProfileStyle(card,p)});
+ const decorate=(data)=>{if(!card.isConnected)return;p.commerceProfile=data;if(data?.profileStyleColor)colorChanged=false;applyProfileStyle(card,p)};
+ if(QuartzCommerce.premiumActive(p.commerceProfile)){
+  const tools=append(E('div','q-profile-style-controls'),button('Цвет профиля · Premium',()=>QuartzCommerce.profileStyleDialog('color',decorate),'pill'),button('Узор профиля · Premium',()=>QuartzCommerce.profileStyleDialog('pattern',decorate),'pill'));card.insertBefore(tools,file)
+ }
+ applyProfileStyle(card,p);return card;
 }
 function aliasFor(n,fallback){return aliases.get(n)||fallback||n}
 async function peerProfile(t){
@@ -68,7 +90,7 @@ async function peerProfile(t){
  const epoch=serial,p=await api('profile/get',{nick:t.nick});
  if(serial!==epoch)return;
  const data=await QuartzCommerce.peer(t.nick).catch(()=>p.commerceProfile??null);if(serial!==epoch)return;p.commerceProfile=data;const shown=aliasFor(t.nick,trustedDisplayName(p,p.nick)),a=field('Имя только у меня','text',aliases.get(t.nick)||'');
- dialog('Профиль',append(E('div','card '+tintClass(p)),profileAvatar(p),verifiedName(E('strong'),shown,p),E('small','','@'+p.nick),E('small','',lastSeenCaption(p.peerState)),data?QuartzCommerce.profileStats(data):null,a,button('Сохранить локальное имя',async()=>{if(a.value.trim())aliases.set(t.nick,a.value.trim().slice(0,48));else aliases.delete(t.nick);if(target?.nick===t.nick){p.commerceProfile??=await QuartzCommerce.peer(t.nick).catch(()=>null);if(serial!==epoch||target?.nick!==t.nick)return;target.title=aliasFor(t.nick,trustedDisplayName(p,p.nick));const h=root.querySelector('header .title');if(h)verifiedName(h,target.title,p)}const stored=await localAliases.save();closeModal();notify(stored?'Имя изменено только у тебя':'Имя изменено до закрытия приложения')},'primary')));
+ const card=append(E('div','card '+tintClass(p)),profileHero(p),verifiedName(E('strong'),shown,p),E('small','','@'+p.nick),E('small','',lastSeenCaption(p.peerState)),data?QuartzCommerce.profileStats(data):null,a,button('Сохранить локальное имя',async()=>{if(a.value.trim())aliases.set(t.nick,a.value.trim().slice(0,48));else aliases.delete(t.nick);if(target?.nick===t.nick){p.commerceProfile??=await QuartzCommerce.peer(t.nick).catch(()=>null);if(serial!==epoch||target?.nick!==t.nick)return;target.title=aliasFor(t.nick,trustedDisplayName(p,p.nick));const h=root.querySelector('header .title');if(h)verifiedName(h,target.title,p)}const stored=await localAliases.save();closeModal();notify(stored?'Имя изменено только у тебя':'Имя изменено до закрытия приложения')},'primary'));applyProfileStyle(card,p);dialog('Профиль',card);
  if(data)modal.insertBefore(QuartzCommerce.giftSection(data),modal.lastElementChild);if(t.type==='direct')mountSharedMaterials(t,modal);
 }
 function lastSeenCaption(p){if(!p)return '';if(p.online)return 'В сети';return p.lastSeen?'Был(а) '+new Intl.DateTimeFormat('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).format(p.lastSeen):'Нет данных о последнем визите'}
