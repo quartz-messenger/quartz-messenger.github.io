@@ -113,7 +113,7 @@ async function queueSendText(){
  try {
   quartzOutbox.start(me);
   const draftText=input.value,draftTarget={...target};
-  const queued=quartzOutbox.enqueue(target,body,pendingReply);
+  const effectId=target.type==='saved'?null:QuartzPremium16.effectForSend();const queued=quartzOutbox.enqueue(target,body,pendingReply,{effectId});QuartzPremium16.resetEffect();
   quartzDraftFallback.set(queued.id,{target:draftTarget,text:draftText});
   // Clear synchronously after successful enqueue, before asynchronous encryption.
   // This cannot erase new text typed while encryption/IndexedDB is in progress.
@@ -129,6 +129,7 @@ async function queueSendText(){
  }
 }
 
+async function queuePremiumSticker(id){if(quartzQueuePersisting||busy||!target||!me||target.type==='saved')return notify('Стикер доступен в личных чатах и группах');if(!QuartzPremium16.knownSticker(id)||!QuartzPremium16.owned('stickerpack-'+id.split('-')[0]))throw Error('Сначала открой набор');quartzQueuePersisting=true;try{quartzOutbox.start(me);quartzOutbox.enqueue(target,'Стикер',reply?.id,{stickerId:id});reply=null;const r=document.getElementById('reply');if(r)r.hidden=true;if(quartzDurable.available)await quartzPersisted;renderOfflineQueue()}finally{quartzQueuePersisting=false;queuePump().catch(fail)}}
 function initOffline(){
  window.addEventListener('online',()=>{renderOfflineQueue();queuePump().catch(fail);});
  window.addEventListener('offline',()=>renderOfflineQueue());
