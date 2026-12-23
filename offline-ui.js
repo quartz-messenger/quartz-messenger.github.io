@@ -18,6 +18,7 @@ async function unlockOffline(account,password){
   if(me!==account)return;
   quartzOutbox.restore(recovered);
   if(recovered.length)notify('Восстановлены ожидающие сообщения: '+recovered.length);
+  const {key,salt,iterations}=quartzDurable.active;return {key,salt,iterations};
  }catch(e){if(e?.name!=='AbortError')notify('Зашифрованное хранилище недоступно');}
  finally{quartzRestoreInProgress=false;renderOfflineQueue();}
 }
