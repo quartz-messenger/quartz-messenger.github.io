@@ -294,9 +294,14 @@ globalThis.QuartzMedia=(()=>{
   if(a.evicted){box.append(make('span','quartz-media-unavailable','Вложение очищено'));return}
   if(kind==='sticker'||kind==='photo'){
    box.classList.add(kind==='sticker'?'quartz-sticker-bubble':'quartz-photo-bubble');
-   const button=make('button','quartz-picture '+(kind==='sticker'?'quartz-sticker-picture':''),'Открыть '+(kind==='sticker'?'стикер':'фото'));button.type='button';button.addEventListener('click',()=>ctx.show(m).catch(ctx.error));box.append(button);
+   const button=make('button','quartz-picture '+(kind==='sticker'?'quartz-sticker-picture':''),'Открыть '+(kind==='sticker'?'стикер':'фото'));button.type='button';if(a.spoiler)button.classList.add('q17-spoiler-thumb');button.addEventListener('click',()=>ctx.show(m).catch(ctx.error));box.append(button);
    const load=async()=>{try{const blob=await ctx.get(m);if(!button.isConnected||!ctx.valid()||!imageType(blob.type))return;const url=URL.createObjectURL(blob);rememberInline(box,url);const im=make('img');im.alt=kind==='sticker'?'Стикер':'Фото';im.loading='lazy';im.src=url;button.replaceChildren(im)}catch{}};
    if('IntersectionObserver'in globalThis){observer??=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){observer?.unobserve(e.target);e.target._quartzLoad?.()}},{rootMargin:'160px'});button._quartzLoad=load;observer.observe(button)}else setTimeout(load,0);return
+  }
+  if(kind==='video'){
+   box.classList.add('quartz-photo-bubble');const button=make('button','quartz-picture q17-video-thumb'+(a.spoiler?' q17-spoiler-thumb':''),'▶ Видео');button.type='button';button.addEventListener('click',()=>ctx.show(m).catch(ctx.error));box.append(button);
+   const load=async()=>{try{const blob=await ctx.get(m);if(!button.isConnected||!ctx.valid()||!['video/mp4','video/webm'].includes(blob.type))return;const u=URL.createObjectURL(blob);rememberInline(box,u);const v=make('video');v.src=u;v.muted=true;v.playsInline=true;v.preload='metadata';v.setAttribute('aria-hidden','true');v.addEventListener('loadedmetadata',()=>{try{v.currentTime=Math.min(.1,v.duration/2)}catch{}},{once:true});button.replaceChildren(v,make('span','q17-video-play','▶'))}catch{}};
+   if('IntersectionObserver'in globalThis){observer??=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){observer?.unobserve(e.target);e.target._quartzLoad?.()}},{rootMargin:'140px'});button._quartzLoad=load;observer.observe(button)}else setTimeout(load,0);return
   }
   if(kind==='voice'||kind==='circle'){
    box.classList.add(kind==='circle'?'quartz-circle-bubble':'quartz-voice-bubble');
@@ -305,7 +310,7 @@ globalThis.QuartzMedia=(()=>{
    if(kind==='circle')wrap.classList.add('quartz-circle');wrap.append(play);box.append(wrap);
    play.addEventListener('click',async()=>{play.disabled=true;try{const b=await ctx.get(m);if(!ctx.valid()||!wrap.isConnected)return;if(kind==='voice'&&!['audio/mp4','audio/x-m4a','audio/m4a'].includes(b.type)||kind==='circle'&&b.type!=='video/mp4')throw Error('Формат не поддерживается');const u=URL.createObjectURL(b);rememberInline(box,u);const player=make(kind==='voice'?'audio':'video',kind==='circle'?'quartz-circle-player':'quartz-voice-player');player.src=u;player.controls=true;player.playsInline=true;player.preload='metadata';wrap.replaceChildren(player);if(kind==='circle'){const full=make('button','quartz-circle-full','Полный экран');full.type='button';full.addEventListener('click',()=>ctx.show(m).catch(ctx.error));player.addEventListener('play',()=>wrap.classList.add('playing'));player.addEventListener('pause',()=>wrap.classList.remove('playing'));player.addEventListener('ended',()=>wrap.classList.remove('playing'));wrap.append(full)}player.play().catch(()=>{});if(kind==='voice')addWaveform(wrap,player,b,ctx)}catch(e){play.disabled=false;ctx.error(e)}});return;
   }
-  const button=make('button','media-button',a.name||m.body||'Вложение');button.type='button';button.addEventListener('click',()=>ctx.show(m).catch(ctx.error));box.append(button);
+  const button=make('button','media-button',a.name||m.body||'Вложение');button.type='button';if(a.spoiler)button.classList.add('q17-spoiler-thumb');button.addEventListener('click',()=>ctx.show(m).catch(ctx.error));box.append(button);
  }
  async function showFullscreen(m,ctx){
   const a=m.attachment;if(a.evicted){ctx.notify('Вложение уже очищено');return}const b=await ctx.get(m);if(!ctx.valid())return;
