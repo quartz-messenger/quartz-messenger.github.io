@@ -75,7 +75,7 @@ function profileEditor(p){
  let nextAvatar=p.avatarBase64??null,changed=false,colorChanged=false;
  const preview=profileAvatar(p),file=E('input'),hero=profileHero(p,preview);file.type='file';file.accept='image/*';file.hidden=true;
  file.addEventListener('change',async()=>{try{if(file.files?.[0]){await QuartzEditor17.photo(file.files[0],'avatar',async out=>{nextAvatar=await jpgImage(out,256,96*1024,true);changed=true;preview.replaceChildren(...profileAvatar({...p,avatarBase64:nextAvatar}).childNodes);closeModal()});}}catch(e){fail(e)}finally{file.value=''}});
- const card=append(E('div','card '+tintClass(p)),hero,verifiedName(E('strong'),trustedDisplayName(p,p.nick),p),E('small','','@'+p.nick),f,color,file,button('Выбрать аватар',()=>file.click(),'pill'),button('Убрать аватар',()=>{nextAvatar=null;changed=true;preview.textContent=Array.from(f.value||p.nick)[0].toUpperCase()}),button('Сохранить',async()=>{const r=await api('profile/update',{displayName:f.value,...(colorChanged?{profileColor:color.value||null}:{}),...(changed?{avatarBase64:nextAvatar}:{})});await QuartzCommerce.load(true).catch(()=>null);renderProfile(r);notify('Профиль обновлён')},'primary'));
+ const card=append(E('div','card '+tintClass(p)),hero,verifiedName(E('strong'),trustedDisplayName(p,p.nick),p),E('small','','@'+p.nick),f,color,file,button('Выбрать аватар',()=>file.click(),'pill'),button('Убрать аватар',()=>{nextAvatar=null;changed=true;preview.textContent=Array.from(f.value||p.nick)[0].toUpperCase()}),button('Сохранить',async()=>{const valid=actionGuard();const r=await api('profile/update',{displayName:f.value,...(colorChanged?{profileColor:color.value||null}:{}),...(changed?{avatarBase64:nextAvatar}:{})});await QuartzCommerce.load(true).catch(()=>null);if(!valid())return;renderProfile(r);notify('Профиль обновлён')},'primary'));
  color.addEventListener('change',()=>{colorChanged=true;p.profileColor=color.value||null;p.commerceProfile={...p.commerceProfile,profileStyleColor:null};applyProfileStyle(card,p)});
  const decorate=(data)=>{if(!card.isConnected)return;p.commerceProfile=data;if(data?.profileStyleColor)colorChanged=false;applyProfileStyle(card,p)};
  if(QuartzCommerce.premiumActive(p.commerceProfile)){
@@ -87,9 +87,9 @@ function aliasFor(n,fallback){return aliases.get(n)||fallback||n}
 async function peerProfile(t,lowerTab="gifts"){
  if(t.type==='room')return QuartzUI17.roomProfile(t);
  if(t.type==='saved')return;
- const epoch=serial,p=await api('profile/get',{nick:t.nick});
- if(serial!==epoch)return;
- const data=await QuartzCommerce.peer(t.nick).catch(()=>p.commerceProfile??null);if(serial!==epoch)return;p.commerceProfile=data;const shown=aliasFor(t.nick,trustedDisplayName(p,p.nick)),a=field('Имя только у меня','text',aliases.get(t.nick)||'');
+ const ready=modalGuard(),epoch=serial,p=await api('profile/get',{nick:t.nick});
+ if(serial!==epoch||!ready())return;
+ const data=await QuartzCommerce.peer(t.nick).catch(()=>p.commerceProfile??null);if(serial!==epoch||!ready())return;p.commerceProfile=data;const shown=aliasFor(t.nick,trustedDisplayName(p,p.nick)),a=field('Имя только у меня','text',aliases.get(t.nick)||'');
  const card=append(E('div','card '+tintClass(p)),profileHero(p),verifiedName(E('strong'),shown,p),E('small','','@'+p.nick),E('small','',lastSeenCaption(p.peerState)),data?QuartzCommerce.profileStats(data):null,a,button('Сохранить локальное имя',async()=>{if(a.value.trim())aliases.set(t.nick,a.value.trim().slice(0,48));else aliases.delete(t.nick);if(target?.nick===t.nick){p.commerceProfile??=await QuartzCommerce.peer(t.nick).catch(()=>null);if(serial!==epoch||target?.nick!==t.nick)return;target.title=aliasFor(t.nick,trustedDisplayName(p,p.nick));const h=root.querySelector('header .title');if(h)verifiedName(h,target.title,p)}const stored=await localAliases.save();closeModal();notify(stored?'Имя изменено только у тебя':'Имя изменено до закрытия приложения')},'primary'));applyProfileStyle(card,p);dialog('Профиль',card);
  if(t.type==='direct'){modal.insertBefore(QuartzCommerce.showcasePanel(data,false,t),modal.lastElementChild);modal.insertBefore(QuartzCommerce.profileLower(data,false,t,lowerTab),modal.lastElementChild)}
 }

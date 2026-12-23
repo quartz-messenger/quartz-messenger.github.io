@@ -70,3 +70,8 @@ button:not(.q17-button-hold){transition-property:transform,background-color;tran
 .q17-title-status{grid-column:1;grid-row:1;display:grid;justify-items:start;background:var(--bubble);border-radius:24px;padding:4px 8px;max-width:min(76vw,410px);min-width:0}.home-header .q17-title-status .title{padding:2px 6px;margin:0;background:transparent;font-size:22px;border-radius:0;color:var(--onbubble)}.home-header .q17-title-status .connection{padding:2px 6px;min-height:20px;max-width:100%;background:transparent;color:var(--onbubble);font-size:11px;justify-items:start}.home-header .q17-title-status .connection.bad{color:#ffb4a9}.home-header .q17-title-status .connection[aria-expanded=true]{padding:4px 6px;max-width:100%}.q17-profile-balance{display:grid;justify-items:center;gap:3px}.search input{width:100%;padding-right:40px}.search{position:relative}.search .clear-search{position:absolute;right:15px;top:0}
 .q17-participant{display:flex;align-items:center;gap:6px;min-width:0}.q17-participant .row{flex:1;min-width:0;padding:7px;min-height:50px}.q17-participant>.pill{flex-shrink:0;font-size:12px;padding:7px 10px}
 .q17-danger-card .q-settings-heading{color:#d84653}.q17-destructive{background:#a12835!important;color:#fff!important;font-weight:650;border-radius:20px;min-height:44px}.q17-destructive:disabled{opacity:.5}
+/* 1.7.1: same compact 1.6 settings cards; navigation shell remains stable while data loads. */
+.q171-loading{display:grid;place-content:center;justify-items:center;gap:8px;color:var(--muted);min-height:0}
+.q171-loading p{margin:0}
+#app>header,#app>nav,#app>.scroll{touch-action:pan-y}
+#app>nav{flex-shrink:0}
