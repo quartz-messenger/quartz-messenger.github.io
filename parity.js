@@ -84,14 +84,14 @@ function profileEditor(p){
  applyProfileStyle(card,p);return card;
 }
 function aliasFor(n,fallback){return aliases.get(n)||fallback||n}
-async function peerProfile(t){
+async function peerProfile(t,lowerTab="gifts"){
  if(t.type==='room'){const p=t;dialog(p.title||p.nick,E('p','','@'+p.nick),E('p','',p.description||''),E('p','',(p.posting==='owner'?'Канал':'Группа')+' · @'+(p.owner||'')),button('Участники',async()=>{const r=await api('rooms/participants',{nick:t.nick});dialog('Участники',...r.participants.map(x=>row(x.displayName||x.nick,'@'+x.nick+' · '+(x.role==='owner'?'Владелец':'Участник'),()=>peerProfile({type:'direct',nick:x.nick}))))}));return}
  if(t.type==='saved')return;
  const epoch=serial,p=await api('profile/get',{nick:t.nick});
  if(serial!==epoch)return;
  const data=await QuartzCommerce.peer(t.nick).catch(()=>p.commerceProfile??null);if(serial!==epoch)return;p.commerceProfile=data;const shown=aliasFor(t.nick,trustedDisplayName(p,p.nick)),a=field('Имя только у меня','text',aliases.get(t.nick)||'');
  const card=append(E('div','card '+tintClass(p)),profileHero(p),verifiedName(E('strong'),shown,p),E('small','','@'+p.nick),E('small','',lastSeenCaption(p.peerState)),data?QuartzCommerce.profileStats(data):null,a,button('Сохранить локальное имя',async()=>{if(a.value.trim())aliases.set(t.nick,a.value.trim().slice(0,48));else aliases.delete(t.nick);if(target?.nick===t.nick){p.commerceProfile??=await QuartzCommerce.peer(t.nick).catch(()=>null);if(serial!==epoch||target?.nick!==t.nick)return;target.title=aliasFor(t.nick,trustedDisplayName(p,p.nick));const h=root.querySelector('header .title');if(h)verifiedName(h,target.title,p)}const stored=await localAliases.save();closeModal();notify(stored?'Имя изменено только у тебя':'Имя изменено до закрытия приложения')},'primary'));applyProfileStyle(card,p);dialog('Профиль',card);
- if(data)modal.insertBefore(QuartzCommerce.giftSection(data),modal.lastElementChild);if(t.type==='direct')mountSharedMaterials(t,modal);
+ if(t.type==='direct')modal.insertBefore(QuartzCommerce.profileLower(data,false,t,lowerTab),modal.lastElementChild);
 }
 function lastSeenCaption(p){if(!p)return '';if(p.online)return 'В сети';return p.lastSeen?'Был(а) '+new Intl.DateTimeFormat('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).format(p.lastSeen):'Нет данных о последнем визите'}
 async function decorateChat(t){
